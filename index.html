@@ -1,0 +1,1802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tatu Ridge Farm — Kenya</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root { --apple-ink: #1d1d1f; --apple-muted: #6e6e73; --apple-blue: #0071e3; }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", sans-serif;
+      color: var(--apple-ink);
+      background: #fff;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    .glass-nav {
+      background: rgba(251, 251, 253, 0.86);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    }
+    .pill-blue { background: var(--apple-blue); color: #fff; transition: background 0.18s ease, transform 0.15s ease; }
+    .pill-blue:hover { background: #0077ed; }
+    .pill-outline-dark { border: 1px solid var(--apple-blue); color: var(--apple-blue); transition: all 0.18s ease; }
+    .pill-outline-dark:hover { background: var(--apple-blue); color: #fff; }
+    .pill-outline-light { border: 1px solid rgba(255,255,255,0.82); color: #fff; transition: all 0.18s ease; }
+    .pill-outline-light:hover { background: #fff; color: #111; }
+    .pill-wa { background: #16a34a; color: #fff; transition: background 0.18s ease; }
+    .pill-wa:hover { background: #15803d; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .reveal-up { opacity: 0; transform: translateY(18px); transition: opacity 0.65s ease, transform 0.65s ease; }
+    .reveal-up.is-visible { opacity: 1; transform: translateY(0); }
+    .fade-in { animation: fadeIn 0.28s ease both; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Translucent Global Navigation (NO Admin buttons visible to visitors) -->
+  <header class="glass-nav sticky top-0 z-40 w-full">
+    <div class="max-w-[1200px] mx-auto px-4 h-12 flex items-center justify-between gap-3">
+      <button id="brand-btn" class="flex items-center gap-2 font-semibold text-sm cursor-pointer shrink-0">
+        <span class="w-6 h-6 rounded-full bg-[#1d1d1f] text-white flex items-center justify-center"><i data-lucide="mountain" class="w-3.5 h-3.5"></i></span>
+        <span id="brand-name">Tatu Ridge</span>
+      </button>
+      <nav id="desktop-nav" class="hidden lg:flex items-center gap-5 text-[12px] text-[#1d1d1f]/85 overflow-x-auto no-scrollbar"></nav>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-global-search" class="w-8 h-8 rounded-full hover:bg-black/5 flex items-center justify-center cursor-pointer" aria-label="Search">
+          <i data-lucide="search" class="w-4 h-4"></i>
+        </button>
+        <button id="btn-enquire" class="hidden sm:inline-flex items-center gap-1.5 text-[12px] px-2.5 py-1 rounded-full hover:bg-black/5 cursor-pointer">
+          <i data-lucide="message-square" class="w-3.5 h-3.5"></i> Enquire
+        </button>
+        <button id="btn-cart" class="relative w-8 h-8 rounded-full hover:bg-black/5 flex items-center justify-center cursor-pointer" aria-label="Shopping Bag">
+          <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+          <span id="cart-badge" class="hidden absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#0071e3] text-white text-[10px] font-semibold flex items-center justify-center">0</span>
+        </button>
+        <button id="btn-mobile" class="lg:hidden w-8 h-8 rounded-full hover:bg-black/5 flex items-center justify-center cursor-pointer" aria-label="Menu">
+          <i data-lucide="menu" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+    <div id="mobile-menu" class="hidden lg:hidden border-t border-black/10 bg-white/95 backdrop-blur-xl px-5 py-4 space-y-2 max-h-[75vh] overflow-y-auto"></div>
+  </header>
+
+  <main id="app-main" class="flex-1 w-full">
+    <div class="py-24 text-center text-[#6e6e73] text-[14px]">Loading Tatu Ridge Farm...</div>
+  </main>
+
+  <footer id="app-footer" class="bg-[#f5f5f7] text-[#6e6e73] text-[12px] border-t border-black/[0.08]"></footer>
+
+  <!-- Shopping Bag Drawer -->
+  <div id="cart-overlay" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex justify-end">
+    <div class="w-full max-w-md bg-white h-full shadow-2xl flex flex-col">
+      <div class="px-6 py-4 border-b border-black/10 flex items-center justify-between">
+        <h2 class="text-[17px] font-semibold">Your Bag</h2>
+        <button id="btn-close-cart" class="w-8 h-8 rounded-full hover:bg-black/5 flex items-center justify-center cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="cart-list" class="flex-1 overflow-y-auto px-6 py-4 space-y-4"></div>
+      <div id="cart-foot" class="px-6 py-5 border-t border-black/10 bg-[#fbfbfd] space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- Full-Screen Photo Lightbox -->
+  <div id="lightbox-root" class="hidden fixed inset-0 z-[70] bg-black/95 flex flex-col items-center justify-center p-4">
+    <div class="w-full max-w-5xl flex items-center justify-between text-white/80 text-[13px] mb-3 px-1">
+      <span id="lb-counter">1 / 1</span>
+      <button id="lb-close" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <div class="relative w-full max-w-5xl flex items-center justify-center flex-1 min-h-0">
+      <button id="lb-prev" class="absolute left-2 sm:left-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer z-10"><i data-lucide="chevron-left" class="w-6 h-6"></i></button>
+      <img id="lb-img" src="" alt="Gallery photo" class="max-h-[78vh] max-w-full object-contain rounded-2xl shadow-2xl" />
+      <button id="lb-next" class="absolute right-2 sm:right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer z-10"><i data-lucide="chevron-right" class="w-6 h-6"></i></button>
+    </div>
+  </div>
+
+  <!-- Global Search Overlay -->
+  <div id="search-overlay" class="hidden fixed inset-0 z-[65] bg-black/40 backdrop-blur-[3px] flex items-start justify-center pt-16 sm:pt-24 px-4">
+    <div class="w-full max-w-xl bg-white rounded-3xl shadow-2xl border border-black/10 overflow-hidden fade-in">
+      <div class="px-5 py-4 border-b border-black/10 flex items-center gap-3">
+        <i data-lucide="search" class="w-5 h-5 text-[#6e6e73] shrink-0"></i>
+        <input id="global-search-input" type="text" placeholder="Search goats, huskies, eggs, goat milk, meat..." class="flex-1 text-[15px] focus:outline-none" autocomplete="off" />
+        <button id="btn-close-search" class="w-8 h-8 rounded-full hover:bg-black/5 flex items-center justify-center cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="global-search-results" class="max-h-[60vh] overflow-y-auto p-3 space-y-1"></div>
+    </div>
+  </div>
+  <!-- Modal & Toast Roots -->
+  <div id="modal-root" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto"></div>
+  <div id="toast-root" class="fixed bottom-5 right-5 z-[80] flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. SUPABASE CONFIGURATION (Existing keys preserved — all photos stay safe!)
+    // =========================================================================
+    const SUPABASE_URL = "https://fbccgtcvwigzssxjyxsv.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZiY2NndGN2d2lnenNzeGp5eHN2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1OTEyOTgsImV4cCI6MjExMzE2NzI5OH0.X_14Krk2OVWBxHwMNAGJzXOVuUoV5xeWHOOwAV8aTio";
+
+    const isConfigured =
+      SUPABASE_URL.startsWith("https://") &&
+      !SUPABASE_ANON_KEY.startsWith("YOUR_");
+
+    const sb = isConfigured && window.supabase
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
+    // Kenya Delivery Zones
+    const DELIVERY_ZONES = [
+      { id: "pickup", label: "Farm Pickup (Tatu Ridge)", fee: 0 },
+      { id: "tatu", label: "Tatu City", fee: 150 },
+      { id: "ruiru-juja", label: "Ruiru / Juja", fee: 250 },
+      { id: "kiambu", label: "Kiambu Town", fee: 350 },
+      { id: "nairobi", label: "Nairobi (Runda / Westlands / CBD)", fee: 500 },
+      { id: "other", label: "Other Area (Confirm on WhatsApp)", fee: 0 }
+    ];
+
+    // Fallback seed data (only used if Supabase is unreachable)
+    const FALLBACK = {
+      settings: {
+        brandName: "Tatu Ridge",
+        pageTitle: "Tatu Ridge Farm — Kenya",
+        brandLogo: "images/logo.png",
+        navHome: "Home",
+        navProducts: "Products",
+        navEnquire: "Enquire",
+        ribbonText: "Same-day farm-fresh delivery across Tatu City, Kiambu & Nairobi.",
+        ribbonCta: "Shop fresh produce ›",
+        btnLearnMore: "Learn more",
+        btnShopPrefix: "Shop",
+        btnBuy: "Buy",
+        btnAddToBag: "Add to Bag",
+        produceEyebrow: "Daily Harvest",
+        produceHeadline: "Farm Fresh Produce.",
+        produceTagline: "Creamy morning goat milk. Free-range hen, duck & turkey eggs.",
+        produceBtnPrimary: "Browse Products",
+        produceBtnWhatsapp: "WhatsApp",
+        produceImage: "images/produce.jpg",
+        storeHeadline: "Farm Store.",
+        storeSearchPlaceholder: "Search products...",
+        careHeading: "Care & Raising Standards",
+        offeringsSuffix: "& Products.",
+        footerCol1: "Farm Animals",
+        footerCol2: "Fresh Produce",
+        footerCol3: "Contact & Socials",
+        footerLinks: "[]",
+        footerCopyright: "Copyright © 2026 Tatu Ridge Farm. All rights reserved.",
+        footerRegion: "Kenya • KES",
+        phone: "+254 712 345 678",
+        email: "hello@taturidgefarm.co.ke",
+        location: "Tatu City, Kiambu County, Kenya",
+        mpesaType: "Till",
+        mpesaNumber: "",
+        mpesaName: "Tatu Ridge Farm"
+      },
+      animals: [
+        { id: "goats", name: "Goats", title: "Dairy Goats.", category: "Livestock", theme: "light", bgColor: "#f5f5f7", tagline: "Purely pasture-raised.", description: "Pasture-raised Alpine & Boer cross goats in Tatu City.", breed: "Alpine & Boer Cross", careInfo: "Twice-daily monitored milking and routine vet care.", origin: "Highland Paddock", heroImage: "images/goats.jpg", gallery: ["images/goats.jpg", "images/produce.jpg"], inStock: true },
+        { id: "huskies", name: "Huskies", title: "Siberian Huskies.", category: "Companion", theme: "dark", bgColor: "#0a0a0c", tagline: "Born to stand out.", description: "Socialized Siberian Husky puppies raised as family companions.", breed: "Purebred Siberian Husky", careInfo: "Vaccinated, dewormed, and microchipped.", origin: "Kennel Wing", heroImage: "images/huskies.jpg", gallery: ["images/huskies.jpg"], inStock: true },
+        { id: "puppies", name: "Puppies", title: "Farm Puppies.", category: "Companion", theme: "light", bgColor: "#f4ede2", tagline: "Ready to belong.", description: "Affectionate Golden Retriever and family puppies.", breed: "Golden Retriever Mix", careInfo: "Vet-cleared with starter vaccination card.", origin: "Family Nursery", heroImage: "images/puppies.jpg", gallery: ["images/puppies.jpg"], inStock: true },
+        { id: "hens", name: "Hens", title: "Heritage Hens", category: "Poultry", theme: "light", bgColor: "#ebeae6", tagline: "Golden yolks. Free-range cuts.", description: "Free-range Kienyeji and Rhode Island Red cross hens.", breed: "Improved Kienyeji", careInfo: "Cage-free foraging and zero growth hormones.", origin: "Orchard Coop", heroImage: "images/hens.jpg", gallery: ["images/hens.jpg", "images/produce.jpg"], inStock: true },
+        { id: "turkeys", name: "Turkeys", title: "Bronze Turkeys", category: "Poultry", theme: "dark", bgColor: "#14181a", tagline: "Rich flavor. Festive centerpiece.", description: "Slow-raised Broad-Breasted Bronze turkeys.", breed: "Broad-Breasted Bronze", careInfo: "Wide outdoor roosts and botanical starter feed.", origin: "Ridge Meadow", heroImage: "images/turkeys.jpg", gallery: ["images/turkeys.jpg", "images/produce.jpg"], inStock: true },
+        { id: "ducks", name: "Ducks", title: "Pekin Ducks", category: "Poultry", theme: "light", bgColor: "#d9e6ee", tagline: "Plush feathers. Artisan eggs.", description: "Hardy white Pekin ducks with fresh splash ponds.", breed: "White Pekin", careInfo: "Daily pond refreshes and balanced pellets.", origin: "Pondside Run", heroImage: "images/ducks.jpg", gallery: ["images/ducks.jpg", "images/produce.jpg"], inStock: true },
+        { id: "rabbits", name: "Rabbits", title: "New Zealand Rabbits", category: "Livestock", theme: "light", bgColor: "#efe9df", tagline: "Lean, tender & gentle.", description: "Healthy New Zealand White rabbits on fresh hay.", breed: "New Zealand White", careInfo: "Elevated ventilated timber hutches.", origin: "Hutch Pavilion", heroImage: "images/rabbits.jpg", gallery: ["images/rabbits.jpg"], inStock: true }
+      ],
+      products: [],
+      orders: [],
+      enquiries: []
+    };
+
+    let state = { settings: {}, animals: [], products: [], orders: [], enquiries: [] };
+    let sessionUser = null;
+    let cart = [];
+    let view = {
+      name: "home",
+      animalId: null,
+      filter: "All",
+      search: "",
+      adminTab: "overview",
+      orderFilter: "All",
+      orderSearch: "",
+      enqFilter: "All",
+      enqSearch: ""
+    };
+    let lightbox = { images: [], index: 0 };
+
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const fmtKES = (n) => "KES " + Number(n || 0).toLocaleString("en-KE");
+    const slugify = (t) => (t || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "animal-" + Math.random().toString(36).slice(2, 6);
+    const getAnimal = (id) => state.animals.find((a) => a.id === id);
+    const getProduct = (id) => state.products.find((p) => p.id === id);
+    function getFooterLinks() {
+      const raw = state.settings.footerLinks;
+      if (Array.isArray(raw)) return raw;
+      try {
+        const parsed = JSON.parse(raw || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) { return []; }
+    }
+    function normalizeLink(url) {
+      const u = String(url || "").trim();
+      if (!u) return "#";
+      if (/^(https?:\/\/|mailto:|tel:)/i.test(u)) return u;
+      return "https://" + u;
+    }
+    const icons = () => window.lucide && lucide.createIcons();
+
+    // Format Kenyan phone cleanly for wa.me links
+    function cleanPhoneForWA(raw) {
+      let digits = String(raw || "+254712345678").replace(/\D/g, "");
+      if (digits.startsWith("0")) digits = "254" + digits.slice(1);
+      if (digits.length === 9 && (digits.startsWith("7") || digits.startsWith("1"))) digits = "254" + digits;
+      return digits;
+    }
+
+    function waLink(message) {
+      return `https://wa.me/${cleanPhoneForWA(state.settings.phone)}?text=${encodeURIComponent(message)}`;
+    }
+
+    function toast(msg, err = false) {
+      const el = document.createElement("div");
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-full shadow-lg text-[13px] font-medium fade-in ${err ? "bg-red-600 text-white" : "bg-[#1d1d1f] text-white"}`;
+      el.textContent = msg;
+      document.getElementById("toast-root").appendChild(el);
+      setTimeout(() => el.remove(), 3200);
+    }
+
+    function openModal(html, width = "max-w-lg") {
+      const root = document.getElementById("modal-root");
+      root.innerHTML = `<div class="w-full ${width} bg-white rounded-3xl shadow-2xl border border-black/10 overflow-hidden max-h-[92vh] flex flex-col fade-in">${html}</div>`;
+      root.classList.remove("hidden");
+      root.onclick = (e) => { if (e.target === root) closeModal(); };
+      icons();
+    }
+    function closeModal() {
+      const root = document.getElementById("modal-root");
+      root.classList.add("hidden");
+      root.innerHTML = "";
+    }
+    window.closeModal = closeModal;
+
+    // =========================================================================
+    // Lightbox Gallery Viewer
+    // =========================================================================
+    function openLightbox(images, startIndex = 0) {
+      const list = (images || []).filter(Boolean);
+      if (!list.length) return;
+      lightbox.images = list;
+      lightbox.index = Math.max(0, Math.min(startIndex, list.length - 1));
+      updateLightboxUI();
+      document.getElementById("lightbox-root").classList.remove("hidden");
+      icons();
+    }
+    function updateLightboxUI() {
+      const img = document.getElementById("lb-img");
+      const counter = document.getElementById("lb-counter");
+      img.src = lightbox.images[lightbox.index];
+      counter.textContent = `${lightbox.index + 1} / ${lightbox.images.length}`;
+      const showNav = lightbox.images.length > 1;
+      document.getElementById("lb-prev").style.display = showNav ? "flex" : "none";
+      document.getElementById("lb-next").style.display = showNav ? "flex" : "none";
+    }
+    function closeLightbox() {
+      document.getElementById("lightbox-root").classList.add("hidden");
+    }
+    document.getElementById("lb-close").onclick = closeLightbox;
+    document.getElementById("lb-prev").onclick = () => {
+      lightbox.index = (lightbox.index - 1 + lightbox.images.length) % lightbox.images.length;
+      updateLightboxUI();
+    };
+    document.getElementById("lb-next").onclick = () => {
+      lightbox.index = (lightbox.index + 1) % lightbox.images.length;
+      updateLightboxUI();
+    };
+    document.getElementById("lightbox-root").onclick = (e) => {
+      if (e.target.id === "lightbox-root") closeLightbox();
+    };
+
+    // Scroll reveal animation
+    function initRevealObserver() {
+      const els = document.querySelectorAll(".reveal-up");
+      if (!("IntersectionObserver" in window)) {
+        els.forEach((el) => el.classList.add("is-visible"));
+        return;
+      }
+      const obs = new IntersectionObserver((entries) => {
+        entries.forEach((en) => {
+          if (en.isIntersecting) {
+            en.target.classList.add("is-visible");
+            obs.unobserve(en.target);
+          }
+        });
+      }, { threshold: 0.08 });
+      els.forEach((el) => obs.observe(el));
+    }
+
+    // =========================================================================
+    // Data Mapping & Supabase Queries
+    // =========================================================================
+    function mapAnimal(r) {
+      const gal = Array.isArray(r.gallery) ? r.gallery.filter(Boolean) : [];
+      return {
+        id: r.id, name: r.name, title: r.title, category: r.category,
+        theme: r.theme, bgColor: r.bg_color, tagline: r.tagline,
+        description: r.description, breed: r.breed, careInfo: r.care_info,
+        origin: r.origin, heroImage: r.hero_image,
+        gallery: gal.length ? gal : [r.hero_image],
+        inStock: r.in_stock
+      };
+    }
+    function mapProduct(r) {
+      return {
+        id: r.id, animalId: r.animal_id, name: r.name, category: r.category,
+        price: Number(r.price || 0), unit: r.unit, stock: r.stock,
+        description: r.description, image: r.image
+      };
+    }
+
+    async function loadPublicData() {
+      if (!sb) {
+        state = JSON.parse(JSON.stringify(FALLBACK));
+        return;
+      }
+      const [sRes, aRes, pRes] = await Promise.all([
+        sb.from("settings").select("*"),
+        sb.from("animals").select("*").order("sort_order", { ascending: true }),
+        sb.from("products").select("*").order("name", { ascending: true })
+      ]);
+      const settingsObj = { ...FALLBACK.settings };
+      (sRes.data || []).forEach((r) => { settingsObj[r.key] = r.value; });
+      state.settings = settingsObj;
+      state.animals = (aRes.data || []).map(mapAnimal);
+      state.products = (pRes.data || []).map(mapProduct);
+    }
+
+    async function loadAdminData() {
+      if (!sb || !sessionUser) return;
+      const [oRes, eRes] = await Promise.all([
+        sb.from("orders").select("*").order("created_at", { ascending: false }),
+        sb.from("enquiries").select("*").order("created_at", { ascending: false })
+      ]);
+      state.orders = (oRes.data || []).map((o) => ({
+        id: o.id, customerName: o.customer_name, phone: o.phone, email: o.email,
+        location: o.location, notes: o.notes, items: o.items || [],
+        total: Number(o.total || 0), status: o.status,
+        date: (o.created_at || "").slice(0, 16).replace("T", " ")
+      }));
+      state.enquiries = (eRes.data || []).map((e) => ({
+        id: e.id, name: e.name, phone: e.phone, email: e.email,
+        animalId: e.animal_id, subject: e.subject, message: e.message,
+        status: e.status, adminReply: e.admin_reply,
+        date: (e.created_at || "").slice(0, 16).replace("T", " ")
+      }));
+    }
+
+    // Automatic browser-side image compression before uploading to Supabase Storage
+    async function compressImage(file, maxWidth = 1600, quality = 0.82) {
+      if (!file.type.startsWith("image/") || file.type === "image/gif") return file;
+      return new Promise((resolve) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          let { width, height } = img;
+          if (width > maxWidth) {
+            height = Math.round((height * maxWidth) / width);
+            width = maxWidth;
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, width, height);
+          canvas.toBlob(
+            (blob) => {
+              if (!blob || blob.size >= file.size) return resolve(file);
+              resolve(new File([blob], file.name.replace(/\.\w+$/, ".jpg"), { type: "image/jpeg" }));
+            },
+            "image/jpeg",
+            quality
+          );
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+        img.src = url;
+      });
+    }
+
+    async function uploadImageToSupabase(rawFile) {
+      if (!sb) throw new Error("Supabase is not configured.");
+      const file = await compressImage(rawFile);
+      const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
+      const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      const { error } = await sb.storage.from("farm-images").upload(path, file, { upsert: true });
+      if (error) throw error;
+      const { data } = sb.storage.from("farm-images").getPublicUrl(path);
+      return data.publicUrl;
+    }
+
+    // =========================================================================
+    // Hash Deep-Link Routing (#animal/goats, #products, #admin)
+    // =========================================================================
+    function setHashForView(name, animalId) {
+      try {
+        let target = "";
+        if (name === "admin") target = "#admin";
+        else if (name === "animal" && animalId) target = `#animal/${animalId}`;
+        else if (name === "products") target = "#products";
+        if (target) window.history.replaceState(null, "", target);
+        else if (window.location.hash) window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      } catch (e) {}
+    }
+
+    function applyHashRoute() {
+      const h = (window.location.hash || "").toLowerCase();
+      if (h === "#admin" || h.startsWith("#admin/")) {
+        view.name = "admin";
+        return true;
+      }
+      if (h.startsWith("#animal/")) {
+        const aid = h.replace("#animal/", "").split("?")[0];
+        if (getAnimal(aid)) {
+          view.name = "animal";
+          view.animalId = aid;
+          return true;
+        }
+      }
+      if (h === "#products") {
+        view.name = "products";
+        return true;
+      }
+      return false;
+    }
+
+    function nav(name, animalId = null) {
+      view.name = name;
+      view.animalId = animalId;
+      setHashForView(name, animalId);
+      render();
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+
+    function copyShareLink(animalId) {
+      const url = `${window.location.origin}${window.location.pathname}#animal/${animalId}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => toast("Share link copied!")).catch(() => fallbackCopy(url));
+      } else {
+        fallbackCopy(url);
+      }
+    }
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); toast("Share link copied!"); } catch (e) { toast(text); }
+      ta.remove();
+    }
+
+    // =========================================================================
+    // Header & Footer
+    // =========================================================================
+    function renderChrome() {
+      const st = state.settings;
+      if (st.pageTitle) document.title = st.pageTitle;
+      const brandBtn = document.getElementById("brand-btn");
+      if (brandBtn) {
+        const logoSrc = st.brandLogo || "images/logo.png";
+        const iconHtml = `<img src="${esc(logoSrc)}" alt="${esc(st.brandName || "Logo")}" class="w-7 h-7 rounded-full object-contain shrink-0" style="mix-blend-mode:multiply;" />`;
+        brandBtn.innerHTML = `${iconHtml}<span id="brand-name">${esc(st.brandName || "Tatu Ridge")}</span>`;
+      }
+      const enqBtn = document.getElementById("btn-enquire");
+      if (enqBtn) enqBtn.innerHTML = `<i data-lucide="message-square" class="w-3.5 h-3.5"></i> ${esc(st.navEnquire || "Enquire")}`;
+      const dnav = document.getElementById("desktop-nav");
+      dnav.innerHTML = `
+        <button data-nav="home" class="hover:text-[#1d1d1f] cursor-pointer ${view.name === "home" ? "font-medium text-[#1d1d1f]" : ""}">${esc(st.navHome || "Home")}</button>
+        ${state.animals.slice(0, 8).map((a) => `<button data-animal="${esc(a.id)}" class="hover:text-[#1d1d1f] whitespace-nowrap cursor-pointer ${view.name === "animal" && view.animalId === a.id ? "font-medium text-[#1d1d1f]" : ""}">${esc(a.name)}</button>`).join("")}
+        <button data-nav="products" class="hover:text-[#1d1d1f] cursor-pointer ${view.name === "products" ? "font-medium text-[#1d1d1f]" : ""}">${esc(st.navProducts || "Products")}</button>`;
+
+      const mm = document.getElementById("mobile-menu");
+      mm.innerHTML = `
+        <button data-nav="home" class="block w-full text-left py-2 text-[15px] font-medium border-b border-black/5">${esc(st.navHome || "Home")}</button>
+        <div class="grid grid-cols-2 gap-1.5 py-2 border-b border-black/5">
+          ${state.animals.map((a) => `<button data-animal="${esc(a.id)}" class="text-left px-3 py-2 rounded-xl bg-[#f5f5f7] text-[13px] font-medium">${esc(a.name)}</button>`).join("")}
+        </div>
+        <button data-nav="products" class="block w-full text-left py-2 text-[15px] font-medium border-b border-black/5">${esc(st.navProducts || "Products")}</button>
+        <button id="mob-enq" class="block w-full text-left py-2 text-[15px] font-medium text-[#0071e3]">Send Enquiry</button>`;
+
+      document.querySelectorAll("[data-nav]").forEach((b) => b.onclick = () => { mm.classList.add("hidden"); nav(b.dataset.nav); });
+      document.querySelectorAll("[data-animal]").forEach((b) => b.onclick = () => { mm.classList.add("hidden"); nav("animal", b.dataset.animal); });
+      document.getElementById("mob-enq").onclick = () => { mm.classList.add("hidden"); openEnquiryModal(); };
+
+      const count = cart.reduce((s, i) => s + i.qty, 0);
+      const badge = document.getElementById("cart-badge");
+      badge.textContent = count;
+      badge.classList.toggle("hidden", count === 0);
+
+      const s = state.settings;
+      const links = getFooterLinks();
+      const telHref = s.phone ? `tel:${String(s.phone).replace(/[^+\d]/g, "")}` : "";
+      document.getElementById("app-footer").innerHTML = `
+        <div class="max-w-[1040px] mx-auto px-5 py-10">
+          <div class="pb-7 border-b border-black/10 flex flex-col sm:flex-row sm:items-start justify-between gap-6">
+            <div class="space-y-2">
+              <h4 class="text-[13px] font-semibold text-[#1d1d1f]">${esc(s.footerCol3 || "Contact & Socials")}</h4>
+              <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px]">
+                ${s.location ? `<span class="inline-flex items-center gap-1.5"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i> ${esc(s.location)}</span>` : ""}
+                ${s.phone ? `<a href="${esc(telHref)}" class="inline-flex items-center gap-1.5 hover:text-[#1d1d1f] hover:underline"><i data-lucide="phone" class="w-3.5 h-3.5"></i> ${esc(s.phone)}</a>` : ""}
+                ${s.email ? `<a href="mailto:${esc(s.email)}" class="inline-flex items-center gap-1.5 hover:text-[#1d1d1f] hover:underline"><i data-lucide="mail" class="w-3.5 h-3.5"></i> ${esc(s.email)}</a>` : ""}
+                <a href="${esc(waLink(`Hello ${s.brandName || "Tatu Ridge"}, I have an enquiry.`))}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 text-emerald-700 font-medium hover:underline"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i> WhatsApp</a>
+                <button id="foot-enq" class="inline-flex items-center gap-1.5 text-[#0071e3] font-medium hover:underline cursor-pointer"><i data-lucide="message-square" class="w-3.5 h-3.5"></i> Send Enquiry</button>
+              </div>
+              ${links.length ? `
+                <div class="pt-3 flex flex-wrap items-center gap-2">
+                  ${links.filter((l) => l && l.label && l.url).map((l) => `
+                    <a href="${esc(normalizeLink(l.url))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-black/10 text-[#1d1d1f] text-[12px] font-medium hover:border-[#0071e3] hover:text-[#0071e3] transition">
+                      <span>${esc(l.label)}</span>
+                      <i data-lucide="arrow-up-right" class="w-3 h-3 opacity-70"></i>
+                    </a>`).join("")}
+                </div>` : ""}
+            </div>
+          </div>
+          <div class="pt-5 flex flex-col sm:flex-row justify-between gap-2 text-[11px]">
+            <span id="footer-secret-trigger" class="select-none">${esc(s.footerCopyright || `Copyright © ${new Date().getFullYear()} ${s.brandName || "Tatu Ridge"} Farm. All rights reserved.`)}</span>
+            <span>${esc(s.footerRegion || "Kenya • KES")}</span>
+          </div>
+        </div>`;
+      document.getElementById("foot-enq").onclick = () => openEnquiryModal();
+    }
+
+    // =========================================================================
+    // Storefront Views
+    // =========================================================================
+    function renderHero(a) {
+      const dark = a.theme === "dark";
+      const minP = Math.min(...state.products.filter((p) => p.animalId === a.id).map((p) => p.price), Infinity);
+      return `
+        <section class="reveal-up relative overflow-hidden border-b-[12px] border-white" style="background:${esc(a.bgColor)}">
+          <div class="relative max-w-[1440px] mx-auto min-h-[480px] sm:min-h-[580px] flex flex-col justify-end sm:justify-center">
+            <img src="${esc(a.heroImage)}" alt="${esc(a.name)}" class="absolute inset-0 w-full h-full object-cover object-[center_25%] sm:object-[70%_30%]" />
+            <div class="absolute inset-0 ${dark ? "bg-gradient-to-t from-black/80 via-black/30 to-transparent sm:bg-gradient-to-r sm:from-black/80 sm:via-black/30 sm:to-transparent" : "bg-gradient-to-t from-white/90 via-white/35 to-transparent sm:bg-gradient-to-r sm:from-white/88 sm:via-white/30 sm:to-transparent"}"></div>
+            <div class="relative z-10 px-6 sm:px-16 py-12 sm:py-14 max-w-xl ${dark ? "text-white" : "text-[#1d1d1f]"}">
+              <span class="text-[12px] font-semibold uppercase tracking-[0.14em] opacity-75">${esc(a.category)}</span>
+              <h1 class="text-[40px] sm:text-[58px] font-semibold tracking-[-0.03em] leading-[1.05] mt-1">${esc(a.title)}</h1>
+              <p class="mt-2 text-[20px] sm:text-[26px] opacity-85">${esc(a.tagline)}</p>
+              ${isFinite(minP) ? `<p class="mt-2 text-[14px] opacity-75">From ${fmtKES(minP)}</p>` : ""}
+              <div class="mt-6 flex flex-wrap gap-3">
+                <button data-ha="${esc(a.id)}" class="px-6 py-2.5 rounded-full pill-blue text-[15px] cursor-pointer">${esc(state.settings.btnLearnMore || "Learn more")}</button>
+                <button data-shop-animal="${esc(a.id)}" class="px-6 py-2.5 rounded-full ${dark ? "pill-outline-light" : "pill-outline-dark"} text-[15px] cursor-pointer">${esc(state.settings.btnShopPrefix || "Shop")} ${esc(a.name)}</button>
+              </div>
+            </div>
+          </div>
+        </section>`;
+    }
+
+    function renderHome() {
+      const heroes = state.animals.slice(0, 3);
+      const grid = state.animals.slice(3);
+      return `
+        <div class="bg-[#f5f5f7] border-b border-black/[0.06] text-center px-4 py-2.5 text-[12px]">
+          <span>${esc(state.settings.ribbonText || "")}</span>
+          <button id="rib-shop" class="ml-1.5 text-[#0066cc] hover:underline font-medium cursor-pointer">${esc(state.settings.ribbonCta || "Shop fresh produce ›")}</button>
+        </div>
+
+        <!-- Quick-Jump Animal Strip -->
+        <div class="bg-white border-b border-black/[0.06] py-3 px-4">
+          <div class="max-w-[1160px] mx-auto flex items-center justify-start sm:justify-center gap-4 overflow-x-auto no-scrollbar">
+            ${state.animals.map((a) => `
+              <button data-ha="${esc(a.id)}" class="group flex flex-col items-center gap-1 shrink-0 cursor-pointer">
+                <img src="${esc(a.heroImage)}" alt="${esc(a.name)}" class="w-12 h-12 rounded-full object-cover border border-black/10 group-hover:scale-105 group-hover:border-[#0071e3] transition" />
+                <span class="text-[11px] font-medium text-[#1d1d1f]/85 group-hover:text-[#0071e3]">${esc(a.name)}</span>
+              </button>`).join("")}
+          </div>
+        </div>
+
+        ${heroes.map(renderHero).join("")}
+
+        <section class="max-w-[1440px] mx-auto grid grid-cols-1 md:grid-cols-2 gap-[12px] sm:px-[12px] pb-[12px]">
+          ${grid.map((a) => {
+            const dark = a.theme === "dark";
+            return `
+              <article class="reveal-up relative overflow-hidden min-h-[430px] flex flex-col items-center text-center group" style="background:${esc(a.bgColor)}">
+                <img src="${esc(a.heroImage)}" alt="${esc(a.name)}" class="absolute inset-0 w-full h-full object-cover object-[center_25%] group-hover:scale-[1.03] transition duration-500" />
+                <div class="absolute inset-0 ${dark ? "bg-gradient-to-b from-black/75 via-black/25 to-transparent" : "bg-gradient-to-b from-white/88 via-white/30 to-transparent"}"></div>
+                <div class="relative z-10 px-6 pt-12 ${dark ? "text-white" : "text-[#1d1d1f]"}">
+                  <h3 class="text-[34px] font-semibold tracking-tight">${esc(a.title)}</h3>
+                  <p class="mt-1 text-[18px] opacity-85">${esc(a.tagline)}</p>
+                  <div class="mt-4 flex justify-center gap-2.5">
+                    <button data-ha="${esc(a.id)}" class="px-5 py-2 rounded-full pill-blue text-[13px] cursor-pointer">${esc(state.settings.btnLearnMore || "Learn more")}</button>
+                    <button data-shop-animal="${esc(a.id)}" class="px-5 py-2 rounded-full ${dark ? "pill-outline-light" : "pill-outline-dark"} text-[13px] cursor-pointer">${esc(state.settings.btnBuy || "Buy")}</button>
+                  </div>
+                </div>
+              </article>`;
+          }).join("")}
+        </section>
+
+        <section class="reveal-up max-w-[1440px] mx-auto sm:px-[12px] pb-[12px]">
+          <div class="relative overflow-hidden min-h-[430px] flex items-center bg-[#f5f5f7]">
+            ${(() => {
+              const spotImg = state.settings.produceImage === undefined ? "images/produce.jpg" : state.settings.produceImage;
+              return spotImg ? `<img src="${esc(spotImg)}" alt="Produce" class="absolute inset-0 w-full h-full object-cover" /><div class="absolute inset-0 bg-gradient-to-r from-white/92 via-white/65 to-transparent"></div>` : "";
+            })()}
+            <div class="relative z-10 px-8 sm:px-16 py-12 max-w-lg">
+              <span class="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#6e6e73]">${esc(state.settings.produceEyebrow || "Daily Harvest")}</span>
+              <h2 class="mt-2 text-[38px] sm:text-[46px] font-semibold tracking-tight">${esc(state.settings.produceHeadline || "Farm Fresh Produce.")}</h2>
+              <p class="mt-2 text-[18px] text-[#424245]">${esc(state.settings.produceTagline || "")}</p>
+              <div class="mt-6 flex flex-wrap gap-3">
+                <button id="spot-prod" class="px-6 py-2.5 rounded-full pill-blue text-[14px] cursor-pointer">${esc(state.settings.produceBtnPrimary || "Browse Products")}</button>
+                <a href="${esc(waLink(`Hello ${state.settings.brandName || "Tatu Ridge"}, I'd like to enquire about fresh goat milk & eggs.`))}" target="_blank" rel="noopener" class="px-6 py-2.5 rounded-full pill-wa text-[14px] inline-flex items-center gap-1.5">
+                  <i data-lucide="message-circle" class="w-4 h-4"></i> ${esc(state.settings.produceBtnWhatsapp || "WhatsApp")}
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>`;
+    }
+
+    function renderAnimalPage(id) {
+      const a = getAnimal(id) || state.animals[0];
+      if (!a) return "";
+      const dark = a.theme === "dark";
+      const prods = state.products.filter((p) => p.animalId === a.id);
+      const gal = a.gallery && a.gallery.length ? a.gallery : [a.heroImage];
+      return `
+        <div class="fade-in">
+          <div class="bg-[#f5f5f7] border-b border-black/[0.06] px-6 py-2.5 text-[12px] text-[#6e6e73]">
+            <div class="max-w-[1160px] mx-auto flex flex-wrap items-center justify-between gap-2">
+              <div><button id="bk-home" class="hover:text-[#1d1d1f] cursor-pointer">Home</button> › <span class="text-[#1d1d1f] font-medium">${esc(a.name)}</span></div>
+              <div class="flex items-center gap-4">
+                <button id="share-animal-btn" data-share-id="${esc(a.id)}" class="inline-flex items-center gap-1 hover:text-[#1d1d1f] cursor-pointer"><i data-lucide="share-2" class="w-3.5 h-3.5"></i> Share link</button>
+                <button data-ea="${esc(a.id)}" class="text-[#0071e3] hover:underline cursor-pointer">Enquire ›</button>
+              </div>
+            </div>
+          </div>
+
+          <section style="background:${esc(a.bgColor)}">
+            <div class="max-w-[1160px] mx-auto px-6 py-14 grid lg:grid-cols-2 gap-10 items-center ${dark ? "text-white" : "text-[#1d1d1f]"}">
+              <div>
+                <span class="px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wider ${dark ? "bg-white/15" : "bg-black/[0.06]"}">${esc(a.category)}</span>
+                <h1 class="text-[44px] sm:text-[54px] font-semibold tracking-tight mt-4">${esc(a.title)}</h1>
+                <p class="text-[22px] opacity-80 mt-2">${esc(a.tagline)}</p>
+                <p class="text-[15px] opacity-80 mt-4 leading-relaxed">${esc(a.description)}</p>
+                <div class="mt-7 flex flex-wrap gap-3">
+                  <button id="go-prices" class="px-6 py-2.5 rounded-full pill-blue text-[14px] cursor-pointer">View Prices</button>
+                  <a href="${esc(waLink(`Hello ${state.settings.brandName || "Tatu Ridge"}, I'm interested in your ${a.name}.`))}" target="_blank" rel="noopener" class="px-5 py-2.5 rounded-full pill-wa text-[14px] inline-flex items-center gap-1.5">
+                    <i data-lucide="message-circle" class="w-4 h-4"></i> WhatsApp
+                  </a>
+                  <button data-ea="${esc(a.id)}" class="px-5 py-2.5 rounded-full ${dark ? "pill-outline-light" : "pill-outline-dark"} text-[14px] cursor-pointer">Enquire</button>
+                </div>
+              </div>
+              <div>
+                <div class="relative group cursor-zoom-in" id="main-pic-wrap">
+                  <img id="main-pic" src="${esc(gal[0])}" class="w-full aspect-[4/3] object-cover object-center rounded-3xl shadow-2xl" />
+                  <span class="absolute bottom-3 right-3 px-3 py-1.5 rounded-full bg-black/60 text-white text-[11px] font-medium backdrop-blur-sm inline-flex items-center gap-1 opacity-90 group-hover:opacity-100">
+                    <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> Zoom (${gal.length})
+                  </span>
+                </div>
+                ${gal.length > 1 ? `
+                  <div class="flex gap-2 mt-3 overflow-x-auto pb-1">
+                    ${gal.map((g, i) => `<button data-gt="${esc(g)}" data-gi="${i}" class="w-20 h-14 rounded-xl overflow-hidden border-2 ${i === 0 ? "border-[#0071e3]" : "border-transparent"} hover:border-[#0071e3] shrink-0 cursor-pointer transition"><img src="${esc(g)}" class="w-full h-full object-cover"/></button>`).join("")}
+                  </div>` : ""}
+              </div>
+            </div>
+          </section>
+
+          <section class="max-w-[1160px] mx-auto px-6 py-10 grid sm:grid-cols-3 gap-5">
+            <div class="p-5 rounded-2xl bg-[#f5f5f7]"><div class="text-[11px] uppercase font-semibold text-[#6e6e73]">Breed</div><div class="font-semibold mt-1">${esc(a.breed)}</div></div>
+            <div class="p-5 rounded-2xl bg-[#f5f5f7]"><div class="text-[11px] uppercase font-semibold text-[#6e6e73]">Farm Wing</div><div class="font-semibold mt-1">${esc(a.origin)}</div></div>
+            <div class="p-5 rounded-2xl bg-[#f5f5f7]"><div class="text-[11px] uppercase font-semibold text-[#6e6e73]">Availability</div><div class="font-semibold mt-1">${a.inStock ? "Available" : "Waitlist"}</div></div>
+            <div class="sm:col-span-3 p-6 rounded-2xl bg-[#fbfbfd] border border-black/[0.06]"><div class="font-semibold mb-1">${esc(state.settings.careHeading || "Care & Raising Standards")}</div><p class="text-[14px] text-[#424245]">${esc(a.careInfo)}</p></div>
+          </section>
+
+          <section id="sec-prices" class="bg-[#f5f5f7] px-6 py-14">
+            <div class="max-w-[1160px] mx-auto">
+              <h2 class="text-[32px] font-semibold tracking-tight mb-6">${esc(a.name)} ${esc(state.settings.offeringsSuffix || "& Products.")}</h2>
+              <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                ${prods.length ? prods.map(renderProdCard).join("") : `<div class="col-span-full bg-white p-10 rounded-3xl text-center text-[#6e6e73]">No products listed yet. Check back soon or enquire on WhatsApp.</div>`}
+              </div>
+            </div>
+          </section>
+        </div>`;
+    }
+
+    function renderProdCard(p) {
+      const a = getAnimal(p.animalId);
+      const out = p.stock === "Out of Stock";
+      return `
+        <div class="bg-white rounded-3xl overflow-hidden border border-black/[0.06] shadow-sm hover:shadow-md transition flex flex-col">
+          <img src="${esc(p.image || a?.heroImage || "images/produce.jpg")}" class="w-full aspect-[4/3] object-cover bg-[#f5f5f7]" />
+          <div class="p-5 flex-1 flex flex-col">
+            <div class="flex justify-between text-[11px] mb-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-[#f5f5f7] font-semibold">${esc(p.category)}</span>
+              <span class="${p.stock === "In Stock" ? "text-emerald-600" : p.stock === "Low Stock" ? "text-amber-600" : "text-red-600"} font-medium">${esc(p.stock)}</span>
+            </div>
+            <h3 class="text-[17px] font-semibold">${esc(p.name)}</h3>
+            <p class="text-[13px] text-[#6e6e73] mt-1 flex-1">${esc(p.description)}</p>
+            <div class="mt-4 pt-3 border-t border-black/[0.06] flex items-center justify-between">
+              <div><div class="text-[17px] font-semibold">${fmtKES(p.price)}</div><div class="text-[11px] text-[#6e6e73]">${esc(p.unit)}</div></div>
+              <button data-add="${esc(p.id)}" ${out ? "disabled" : ""} class="px-4 py-2 rounded-full ${out ? "bg-gray-200 text-gray-500 cursor-not-allowed" : "pill-blue cursor-pointer"} text-[13px] font-medium">${out ? "Sold Out" : esc(state.settings.btnAddToBag || "Add to Bag")}</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderProducts() {
+      const cats = ["All", "Eggs", "Milk & Dairy", "Meat", "Live Animal"];
+      const q = (view.search || "").toLowerCase();
+      const list = state.products.filter((p) => (view.filter === "All" || p.category === view.filter) && (!q || p.name.toLowerCase().includes(q) || (p.description || "").toLowerCase().includes(q)));
+      return `
+        <div class="bg-[#f5f5f7] min-h-[75vh] fade-in">
+          <div class="bg-white border-b border-black/[0.06] px-6 py-12">
+            <div class="max-w-[1160px] mx-auto">
+              <h1 class="text-[40px] font-semibold tracking-tight">${esc(state.settings.storeHeadline || "Farm Store.")}</h1>
+              <div class="mt-6 flex flex-wrap gap-2 items-center justify-between">
+                <div class="flex flex-wrap gap-2">
+                  ${cats.map((c) => `<button data-cat="${esc(c)}" class="px-4 py-1.5 rounded-full text-[13px] font-medium cursor-pointer ${view.filter === c ? "bg-[#1d1d1f] text-white" : "bg-[#f5f5f7] hover:bg-black/10"}">${esc(c)}</button>`).join("")}
+                </div>
+                <input id="p-search" value="${esc(view.search)}" placeholder="${esc(state.settings.storeSearchPlaceholder || "Search products...")}" class="px-4 py-2 rounded-full bg-[#f5f5f7] text-[13px] w-60 focus:outline-none focus:bg-white border border-transparent focus:border-[#0071e3]" />
+              </div>
+            </div>
+          </div>
+          <div class="max-w-[1160px] mx-auto px-6 py-10 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            ${list.length ? list.map(renderProdCard).join("") : `<div class="col-span-full bg-white p-10 rounded-3xl text-center text-[#6e6e73]">No matching products found.</div>`}
+          </div>
+        </div>`;
+    }
+
+    // =========================================================================
+    // Admin Dashboard (Protected by Supabase Auth — keeps all existing photos!)
+    // =========================================================================
+    function renderAdminLogin() {
+      return `
+        <div class="min-h-[78vh] bg-[#f5f5f7] flex items-center justify-center px-4 py-16">
+          <div class="w-full max-w-sm bg-white rounded-3xl shadow-xl border border-black/10 p-8 space-y-5">
+            <div class="text-center">
+              <h1 class="text-[22px] font-semibold">Admin Sign In</h1>
+              <p class="text-[13px] text-[#6e6e73] mt-1">Sign in with your Supabase Admin email & password.</p>
+            </div>
+            <form id="sb-login-form" class="space-y-3">
+              <input name="email" type="email" required placeholder="Admin email" class="w-full px-3.5 py-2.5 rounded-xl border text-[14px]" />
+              <input name="password" type="password" required placeholder="Password" class="w-full px-3.5 py-2.5 rounded-xl border text-[14px]" />
+              <button type="submit" class="w-full py-2.5 rounded-full pill-blue cursor-pointer font-medium">Sign In</button>
+            </form>
+            <button id="login-cancel" class="block w-full text-center text-[12px] text-[#6e6e73] hover:text-[#1d1d1f] cursor-pointer">← Back to storefront</button>
+          </div>
+        </div>`;
+    }
+
+    function renderAdminPanel() {
+      if (!sessionUser) return renderAdminLogin();
+      const t = view.adminTab;
+      const tabs = [
+        ["overview", "Overview"],
+        ["animals", `Animals (${state.animals.length})`],
+        ["products", `Products (${state.products.length})`],
+        ["orders", `Orders (${state.orders.length})`],
+        ["enquiries", `Enquiries (${state.enquiries.filter((e) => e.status === "New").length} new)`],
+        ["settings", "Words & Pictures"]
+      ];
+      let body = "";
+      if (t === "overview") {
+        const rev = state.orders.filter((o) => o.status !== "Cancelled").reduce((s, o) => s + o.total, 0);
+        body = `
+          <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <div class="bg-white rounded-3xl p-6 border border-black/[0.06]"><div class="text-[12px] text-[#6e6e73]">Order Volume</div><div class="text-[26px] font-semibold mt-1">${fmtKES(rev)}</div></div>
+            <div class="bg-white rounded-3xl p-6 border border-black/[0.06]"><div class="text-[12px] text-[#6e6e73]">Pending Orders</div><div class="text-[26px] font-semibold mt-1">${state.orders.filter((o) => o.status === "Pending").length}</div></div>
+            <div class="bg-white rounded-3xl p-6 border border-black/[0.06]"><div class="text-[12px] text-[#6e6e73]">New Enquiries</div><div class="text-[26px] font-semibold mt-1">${state.enquiries.filter((e) => e.status === "New").length}</div></div>
+            <div class="bg-white rounded-3xl p-6 border border-black/[0.06]"><div class="text-[12px] text-[#6e6e73]">Animals / Products</div><div class="text-[26px] font-semibold mt-1">${state.animals.length} / ${state.products.length}</div></div>
+          </div>
+          <div class="bg-white rounded-3xl p-6 border border-black/[0.06] flex flex-wrap justify-between items-center gap-3">
+            <div><div class="font-semibold">Connected to Supabase</div><div class="text-[13px] text-[#6e6e73]">All existing photos are preserved. New uploads are compressed automatically.</div></div>
+            <div class="flex gap-2">
+              <button id="qa-animal" class="px-4 py-2 rounded-full pill-blue text-[13px] font-medium cursor-pointer">+ Add Animal</button>
+              <button id="qa-prod" class="px-4 py-2 rounded-full bg-[#1d1d1f] text-white text-[13px] font-medium cursor-pointer">+ Add Product</button>
+            </div>
+          </div>`;
+      } else if (t === "animals") {
+        body = `
+          <div class="bg-white rounded-3xl border border-black/[0.06] p-6">
+            <div class="flex justify-between items-center mb-6"><h2 class="text-[19px] font-semibold">Animals & Photo Galleries</h2><button id="add-animal" class="px-5 py-2 rounded-full pill-blue text-[13px] font-medium cursor-pointer">+ Add Animal</button></div>
+            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              ${state.animals.map((a) => `
+                <div class="border border-black/10 rounded-2xl overflow-hidden bg-[#fbfbfd]">
+                  <div class="relative aspect-[16/10] bg-[#f5f5f7]">
+                    <img src="${esc(a.heroImage)}" class="w-full h-full object-cover" />
+                    <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-black/65 text-white text-[10px]">${(a.gallery || []).length} photo(s)</span>
+                  </div>
+                  <div class="p-4">
+                    <div class="flex justify-between"><h3 class="font-semibold">${esc(a.name)}</h3><span class="text-[11px] px-2 py-0.5 rounded-full bg-[#f5f5f7]">${esc(a.category)}</span></div>
+                    <p class="text-[12px] text-[#6e6e73] mt-1">${esc(a.tagline)}</p>
+                    <div class="flex gap-2 mt-4">
+                      <button data-ea="${esc(a.id)}" class="flex-1 py-1.5 rounded-full bg-white border border-black/15 text-[12px] font-medium cursor-pointer">Edit & Gallery</button>
+                      <button data-da="${esc(a.id)}" class="px-3 py-1.5 rounded-full bg-red-50 text-red-600 text-[12px] cursor-pointer">Delete</button>
+                    </div>
+                  </div>
+                </div>`).join("")}
+            </div>
+          </div>`;
+      } else if (t === "products") {
+        body = `
+          <div class="bg-white rounded-3xl border border-black/[0.06] overflow-hidden">
+            <div class="p-6 border-b border-black/[0.06] flex flex-wrap justify-between items-center gap-3">
+              <div><h2 class="text-[19px] font-semibold">Products & Pricing</h2><p class="text-[12px] text-[#6e6e73]">Change price or stock inline — saves immediately to Supabase.</p></div>
+              <button id="add-prod" class="px-5 py-2 rounded-full pill-blue text-[13px] font-medium cursor-pointer">+ Add Product</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-[13px]">
+                <thead class="bg-[#f5f5f7] text-[11px] uppercase text-[#6e6e73]"><tr><th class="px-5 py-3">Product</th><th class="px-4 py-3">Animal</th><th class="px-4 py-3">Price (KES)</th><th class="px-4 py-3">Stock</th><th class="px-5 py-3 text-right">Actions</th></tr></thead>
+                <tbody class="divide-y divide-black/[0.05]">
+                  ${state.products.map((p) => `
+                    <tr>
+                      <td class="px-5 py-3 font-semibold">${esc(p.name)} <div class="text-[11px] font-normal text-[#6e6e73]">${esc(p.unit)}</div></td>
+                      <td class="px-4 py-3">${esc(getAnimal(p.animalId)?.name || "—")}</td>
+                      <td class="px-4 py-3">
+                        <input data-qprice="${esc(p.id)}" type="number" min="0" value="${esc(p.price)}" class="w-24 px-2.5 py-1 rounded-lg border border-black/15 text-[13px] font-semibold focus:outline-none focus:border-[#0071e3]" />
+                      </td>
+                      <td class="px-4 py-3">
+                        <select data-qstock="${esc(p.id)}" class="px-2.5 py-1 rounded-full border border-black/15 bg-white text-[12px] font-medium">
+                          ${["In Stock", "Low Stock", "Out of Stock"].map((s) => `<option ${p.stock === s ? "selected" : ""}>${s}</option>`).join("")}
+                        </select>
+                      </td>
+                      <td class="px-5 py-3 text-right whitespace-nowrap"><button data-ep="${esc(p.id)}" class="px-3 py-1 rounded-full bg-[#f5f5f7] text-[12px] mr-1 cursor-pointer">Edit</button><button data-dp="${esc(p.id)}" class="px-3 py-1 rounded-full bg-red-50 text-red-600 text-[12px] cursor-pointer">Delete</button></td>
+                    </tr>`).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>`;
+      } else if (t === "orders") {
+        const oq = (view.orderSearch || "").toLowerCase();
+        const oList = state.orders.filter((o) =>
+          (view.orderFilter === "All" || o.status === view.orderFilter) &&
+          (!oq || o.customerName.toLowerCase().includes(oq) || o.phone.toLowerCase().includes(oq) || o.id.toLowerCase().includes(oq))
+        );
+        body = `
+          <div class="bg-white rounded-3xl border border-black/[0.06] overflow-hidden">
+            <div class="p-6 border-b border-black/[0.06] space-y-3">
+              <div class="flex flex-wrap justify-between items-center gap-3">
+                <h2 class="text-[19px] font-semibold">Orders</h2>
+                <input id="adm-o-search" value="${esc(view.orderSearch)}" placeholder="Search name, phone, ID..." class="px-4 py-1.5 rounded-full bg-[#f5f5f7] text-[13px] w-60 focus:outline-none focus:bg-white border border-transparent focus:border-[#0071e3]" />
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${["All", "Pending", "Confirmed", "Ready", "Delivered", "Cancelled"].map((s) => `<button data-of="${s}" class="px-3 py-1 rounded-full text-[12px] font-medium cursor-pointer ${view.orderFilter === s ? "bg-[#1d1d1f] text-white" : "bg-[#f5f5f7] hover:bg-black/10"}">${s}</button>`).join("")}
+              </div>
+            </div>
+            <div class="divide-y divide-black/[0.06]">
+              ${oList.length ? oList.map((o) => `
+                <div class="p-6 flex flex-col sm:flex-row justify-between gap-4">
+                  <div>
+                    <div class="font-semibold">${esc(o.id)} — ${esc(o.customerName)} <span class="text-[12px] font-normal text-[#6e6e73]">${esc(o.date)}</span></div>
+                    <div class="text-[13px] text-[#6e6e73]">${esc(o.phone)} • ${esc(o.location)}</div>
+                    <div class="text-[13px] mt-1">${o.items.map((i) => `${i.qty}× ${esc(i.name)}`).join(", ")}</div>
+                    ${o.notes ? `<div class="text-[12px] italic text-[#6e6e73] mt-1">${esc(o.notes)}</div>` : ""}
+                  </div>
+                  <div class="flex items-center gap-3 shrink-0">
+                    <span class="font-semibold">${fmtKES(o.total)}</span>
+                    <select data-os="${esc(o.id)}" class="px-3 py-1.5 rounded-full border text-[13px] bg-white">${["Pending", "Confirmed", "Ready", "Delivered", "Cancelled"].map((s) => `<option ${o.status === s ? "selected" : ""}>${s}</option>`).join("")}</select>
+                  </div>
+                </div>`).join("") : `<div class="p-10 text-center text-[#6e6e73]">No matching orders.</div>`}
+            </div>
+          </div>`;
+      } else if (t === "enquiries") {
+        const eq = (view.enqSearch || "").toLowerCase();
+        const eList = state.enquiries.filter((e) =>
+          (view.enqFilter === "All" || e.status === view.enqFilter) &&
+          (!eq || e.name.toLowerCase().includes(eq) || e.subject.toLowerCase().includes(eq) || e.phone.toLowerCase().includes(eq))
+        );
+        body = `
+          <div class="bg-white rounded-3xl border border-black/[0.06] overflow-hidden">
+            <div class="p-6 border-b border-black/[0.06] space-y-3">
+              <div class="flex flex-wrap justify-between items-center gap-3">
+                <h2 class="text-[19px] font-semibold">Enquiries</h2>
+                <input id="adm-e-search" value="${esc(view.enqSearch)}" placeholder="Search name, subject, phone..." class="px-4 py-1.5 rounded-full bg-[#f5f5f7] text-[13px] w-60 focus:outline-none focus:bg-white border border-transparent focus:border-[#0071e3]" />
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${["All", "New", "In Progress", "Resolved"].map((s) => `<button data-ef="${s}" class="px-3 py-1 rounded-full text-[12px] font-medium cursor-pointer ${view.enqFilter === s ? "bg-[#1d1d1f] text-white" : "bg-[#f5f5f7] hover:bg-black/10"}">${s}</button>`).join("")}
+              </div>
+            </div>
+            <div class="divide-y divide-black/[0.06]">
+              ${eList.length ? eList.map((e) => `
+                <div class="p-6 flex flex-col sm:flex-row justify-between gap-4">
+                  <div class="flex-1">
+                    <div class="font-semibold">${esc(e.subject)} <span class="text-[12px] font-normal text-[#6e6e73]">${esc(e.date)}</span></div>
+                    <div class="text-[12px] text-[#6e6e73]">${esc(e.name)} • ${esc(e.phone)} ${e.email ? "• " + esc(e.email) : ""}</div>
+                    <p class="text-[14px] mt-1">${esc(e.message)}</p>
+                    ${e.adminReply ? `<div class="mt-2 p-3 rounded-xl bg-blue-50 text-[13px]"><b>Note:</b> ${esc(e.adminReply)}</div>` : ""}
+                  </div>
+                  <div class="flex items-start gap-2 shrink-0">
+                    <select data-es="${esc(e.id)}" class="px-3 py-1.5 rounded-full border text-[12px] bg-white">${["New", "In Progress", "Resolved"].map((s) => `<option ${e.status === s ? "selected" : ""}>${s}</option>`).join("")}</select>
+                    <button data-er="${esc(e.id)}" class="px-3 py-1.5 rounded-full bg-[#1d1d1f] text-white text-[12px] cursor-pointer">Note</button>
+                  </div>
+                </div>`).join("") : `<div class="p-10 text-center text-[#6e6e73]">No matching enquiries.</div>`}
+            </div>
+          </div>`;
+      } else {
+        const s = state.settings;
+        body = `
+          <form id="set-form" class="bg-white rounded-3xl border border-black/[0.06] p-6 space-y-6">
+            <div>
+              <h2 class="text-[20px] font-semibold">Edit Every Word & Picture on the Site</h2>
+              <p class="text-[12px] text-[#6e6e73] mt-0.5">Change any headline, button, label, logo, or banner picture below. Individual animal & product texts/photos are edited in the <b>Animals</b> and <b>Products</b> tabs.</p>
+            </div>
+
+            <!-- Brand, Logo & Navigation -->
+            <div class="p-4 rounded-2xl bg-[#f5f5f7] space-y-4">
+              <div class="font-semibold text-[13px]">Brand, Logo & Top Navigation</div>
+              <div class="flex flex-wrap items-center gap-4">
+                <div class="w-14 h-14 rounded-full overflow-hidden border border-black/15 bg-white flex items-center justify-center shrink-0">
+                  <img id="set-logo-prev" src="${esc(s.brandLogo || "images/logo.png")}" class="w-full h-full object-contain" />
+                  <span id="set-logo-fallback" class="hidden text-[11px] text-[#6e6e73]">Logo</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <label class="px-4 py-1.5 rounded-full bg-white border border-black/15 text-[12px] font-medium cursor-pointer hover:bg-black/5">
+                    Upload Logo Photo
+                    <input id="set-logo-file" type="file" accept="image/*" class="hidden" />
+                  </label>
+                  <button type="button" id="set-logo-clear" class="px-3 py-1.5 rounded-full bg-white border border-black/10 text-[12px] text-[#6e6e73] hover:text-red-600 cursor-pointer">Reset to default logo</button>
+                </div>
+              </div>
+              <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <div><label class="text-[11px] text-[#6e6e73]">Brand Name</label><input name="brandName" value="${esc(s.brandName || "")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+                <div><label class="text-[11px] text-[#6e6e73]">Browser Tab Title</label><input name="pageTitle" value="${esc(s.pageTitle || "Tatu Ridge Farm — Kenya")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+                <div><label class="text-[11px] text-[#6e6e73]">Nav: Home</label><input name="navHome" value="${esc(s.navHome || "Home")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+                <div><label class="text-[11px] text-[#6e6e73]">Nav: Products</label><input name="navProducts" value="${esc(s.navProducts || "Products")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+                <div><label class="text-[11px] text-[#6e6e73]">Nav: Enquire</label><input name="navEnquire" value="${esc(s.navEnquire || "Enquire")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+              </div>
+            </div>
+
+            <!-- Top Ribbon & Buttons -->
+            <div class="p-4 rounded-2xl bg-[#f5f5f7] space-y-3">
+              <div class="font-semibold text-[13px]">Announcement Ribbon & Button Words</div>
+              <div class="grid sm:grid-cols-3 gap-3">
+                <div class="sm:col-span-2"><label class="text-[11px] text-[#6e6e73]">Top Announcement Ribbon</label><input name="ribbonText" value="${esc(s.ribbonText || "")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+                <div><label class="text-[11px] text-[#6e6e73]">Ribbon Link Label</label><input name="ribbonCta" value="${esc(s.ribbonCta || "Shop fresh produce ›")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div><label class="text-[11px] text-[#6e6e73]">Learn More Button</label><input name="btnLearnMore" value="${esc(s.btnLearnMore || "Learn more")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+                <div><label class="text-[11px] text-[#6e6e73]">Hero Shop Prefix</label><input name="btnShopPrefix" value="${esc(s.btnShopPrefix || "Shop")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+                <div><label class="text-[11px] text-[#6e6e73]">Grid Buy Button</label><input name="btnBuy" value="${esc(s.btnBuy || "Buy")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+                <div><label class="text-[11px] text-[#6e6e73]">Add to Bag Button</label><input name="btnAddToBag" value="${esc(s.btnAddToBag || "Add to Bag")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+              </div>
+            </div>
+
+            <!-- Produce Spotlight Banner (Words + Picture) -->
+            <div class="p-4 rounded-2xl bg-[#f5f5f7] space-y-3">
+              <div class="font-semibold text-[13px]">Produce Spotlight Banner (Words & Picture)</div>
+              <div class="flex flex-col sm:flex-row gap-4 items-start">
+                ${(() => {
+                  const spotPrev = s.produceImage === undefined ? "images/produce.jpg" : s.produceImage;
+                  return `<div class="w-36 h-24 rounded-xl overflow-hidden border border-black/10 bg-white shrink-0 flex items-center justify-center">
+                    <img id="set-produce-prev" src="${esc(spotPrev || "")}" class="${spotPrev ? "" : "hidden"} w-full h-full object-cover" />
+                    <span id="set-produce-fallback" class="${spotPrev ? "hidden" : ""} text-[11px] text-[#6e6e73]">No picture</span>
+                  </div>`;
+                })()}
+                <div class="space-y-2 flex-1 w-full">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <label class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white border border-black/15 text-[12px] font-medium cursor-pointer hover:bg-black/5">
+                      Upload New Spotlight Picture
+                      <input id="set-produce-file" type="file" accept="image/*" class="hidden" />
+                    </label>
+                    <button type="button" id="set-produce-clear" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-black/10 text-[12px] text-[#6e6e73] hover:text-red-600 hover:border-red-200 cursor-pointer">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Delete Picture
+                    </button>
+                  </div>
+                  <div class="text-[11px] text-[#6e6e73]">Compressed automatically and saved to Supabase Storage. Deleting removes it from the storefront banner after you click Save.</div>
+                </div>
+              </div>
+              <div class="grid sm:grid-cols-3 gap-3">
+                <div><label class="text-[11px] text-[#6e6e73]">Small Eyebrow</label><input name="produceEyebrow" value="${esc(s.produceEyebrow || "Daily Harvest")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+                <div><label class="text-[11px] text-[#6e6e73]">Headline</label><input name="produceHeadline" value="${esc(s.produceHeadline || "")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+                <div><label class="text-[11px] text-[#6e6e73]">Tagline</label><input name="produceTagline" value="${esc(s.produceTagline || "")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+                <div><label class="text-[11px] text-[#6e6e73]">Primary Button</label><input name="produceBtnPrimary" value="${esc(s.produceBtnPrimary || "Browse Products")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+                <div><label class="text-[11px] text-[#6e6e73]">WhatsApp Button</label><input name="produceBtnWhatsapp" value="${esc(s.produceBtnWhatsapp || "WhatsApp")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+              </div>
+            </div>
+
+            <!-- Store & Animal Page Headings -->
+            <div class="p-4 rounded-2xl bg-[#f5f5f7] space-y-3">
+              <div class="font-semibold text-[13px]">Store & Animal Page Headings</div>
+              <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div><label class="text-[11px] text-[#6e6e73]">Store Page Title</label><input name="storeHeadline" value="${esc(s.storeHeadline || "Farm Store.")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+                <div><label class="text-[11px] text-[#6e6e73]">Store Search Hint</label><input name="storeSearchPlaceholder" value="${esc(s.storeSearchPlaceholder || "Search products...")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+                <div><label class="text-[11px] text-[#6e6e73]">Care Box Heading</label><input name="careHeading" value="${esc(s.careHeading || "Care & Raising Standards")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+                <div><label class="text-[11px] text-[#6e6e73]">Offerings Heading Suffix</label><input name="offeringsSuffix" value="${esc(s.offeringsSuffix || "& Products.")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+              </div>
+            </div>
+
+            <!-- Footer Contacts & Social Media Links -->
+            <div class="p-4 rounded-2xl bg-[#f5f5f7] space-y-4">
+              <div>
+                <div class="font-semibold text-[13px]">Footer — Contacts & Social Media Links</div>
+                <div class="text-[11px] text-[#6e6e73]">The footer shows only your contacts and clickable social links below.</div>
+              </div>
+              <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div><label class="text-[11px] text-[#6e6e73]">Footer Heading</label><input name="footerCol3" value="${esc(s.footerCol3 || "Contact & Socials")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+                <div><label class="text-[11px] text-[#6e6e73]">Location</label><input name="location" value="${esc(s.location || "")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+                <div><label class="text-[11px] text-[#6e6e73]">Phone / WhatsApp</label><input name="phone" value="${esc(s.phone || "")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+                <div><label class="text-[11px] text-[#6e6e73]">Email</label><input name="email" value="${esc(s.email || "")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+              </div>
+              <div class="grid sm:grid-cols-3 gap-3">
+                <div class="sm:col-span-2"><label class="text-[11px] text-[#6e6e73]">Copyright Line</label><input name="footerCopyright" value="${esc(s.footerCopyright || `Copyright © ${new Date().getFullYear()} ${s.brandName || "Tatu Ridge"} Farm. All rights reserved.`)}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+                <div><label class="text-[11px] text-[#6e6e73]">Region / Currency Label</label><input name="footerRegion" value="${esc(s.footerRegion || "Kenya • KES")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-white text-[13px]" /></div>
+              </div>
+
+              <!-- Dynamic Contact / Social Links List -->
+              <div class="pt-3 border-t border-black/10 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[12px] font-semibold">Clickable Social Media / Contact Links</span>
+                  <button type="button" id="btn-add-footer-link" class="px-3.5 py-1.5 rounded-full bg-white border border-black/15 text-[12px] font-medium hover:bg-black/5 cursor-pointer">+ Add Contact / Social Link</button>
+                </div>
+                <div id="footer-links-editor" class="space-y-2"></div>
+              </div>
+            </div>
+
+            <!-- M-Pesa Payment Instructions -->
+            <div class="p-4 rounded-2xl bg-[#f5f5f7] space-y-3">
+              <div class="font-semibold text-[13px]">M-Pesa Payment Instructions (shown after checkout)</div>
+              <div class="grid sm:grid-cols-3 gap-3">
+                <select name="mpesaType" class="px-3 py-2 rounded-xl border bg-white text-[13px]">
+                  <option value="Till" ${s.mpesaType === "Till" ? "selected" : ""}>Buy Goods (Till)</option>
+                  <option value="Paybill" ${s.mpesaType === "Paybill" ? "selected" : ""}>Paybill</option>
+                  <option value="Pochi / Send Money" ${s.mpesaType === "Pochi / Send Money" ? "selected" : ""}>Send Money / Pochi</option>
+                </select>
+                <input name="mpesaNumber" value="${esc(s.mpesaNumber || "")}" placeholder="Till / Paybill / Phone" class="px-3.5 py-2 rounded-xl border bg-white text-[13px]" />
+                <input name="mpesaName" value="${esc(s.mpesaName || "Tatu Ridge Farm")}" placeholder="Account / Business Name" class="px-3.5 py-2 rounded-xl border bg-white text-[13px]" />
+              </div>
+            </div>
+
+            <button type="submit" class="px-7 py-3 rounded-full pill-blue text-[14px] font-medium cursor-pointer">Save All Words & Pictures</button>
+          </form>`;
+      }
+
+      return `
+        <div class="bg-[#f5f5f7] min-h-[82vh] fade-in">
+          <div class="max-w-[1280px] mx-auto px-5 py-8">
+            <div class="flex flex-wrap justify-between items-center gap-3 mb-6">
+              <div>
+                <h1 class="text-[28px] font-semibold">Admin Dashboard</h1>
+                <p class="text-[12px] text-[#6e6e73]">Signed in as ${esc(sessionUser.email)}</p>
+              </div>
+              <div class="flex gap-2">
+                <button id="adm-home" class="px-4 py-2 rounded-full bg-white border border-black/10 text-[13px] font-medium cursor-pointer">← Storefront</button>
+                <button id="adm-logout" class="px-4 py-2 rounded-full bg-red-50 text-red-600 text-[13px] font-medium cursor-pointer">Sign Out</button>
+              </div>
+            </div>
+            <div class="flex gap-2 overflow-x-auto pb-3 mb-6">
+              ${tabs.map(([id, label]) => `<button data-at="${id}" class="px-4 py-2 rounded-full text-[13px] font-medium whitespace-nowrap cursor-pointer ${t === id ? "bg-[#1d1d1f] text-white" : "bg-white border border-black/10 hover:bg-black/5"}">${esc(label)}</button>`).join("")}
+            </div>
+            ${body}
+          </div>
+        </div>`;
+    }
+
+    // Multi-Photo Gallery Animal Editor (preserves all brother's existing photos!)
+    function openAnimalModal(id) {
+      const a = id ? getAnimal(id) : null;
+      let gallery = a && Array.isArray(a.gallery) && a.gallery.length ? [...a.gallery] : [a ? a.heroImage : "images/produce.jpg"];
+      let hero = a ? a.heroImage : gallery[0];
+      if (hero && !gallery.includes(hero)) gallery.unshift(hero);
+
+      openModal(`
+        <div class="px-6 py-4 border-b flex justify-between items-center">
+          <h3 class="text-[17px] font-semibold">${a ? "Edit " + esc(a.name) : "Add Animal"}</h3>
+          <button onclick="closeModal()" class="cursor-pointer">✕</button>
+        </div>
+        <form id="af" class="p-6 space-y-3 overflow-y-auto">
+          <div class="grid sm:grid-cols-2 gap-3">
+            <input name="name" required value="${esc(a?.name || "")}" placeholder="Name (e.g. Sheep)" class="px-3.5 py-2 rounded-xl border text-[14px]" />
+            <input name="title" value="${esc(a?.title || "")}" placeholder="Headline" class="px-3.5 py-2 rounded-xl border text-[14px]" />
+          </div>
+          <div class="grid sm:grid-cols-2 gap-3">
+            <select name="category" class="px-3 py-2 rounded-xl border bg-white text-[13px]">${["Livestock", "Poultry", "Companion"].map((c) => `<option ${a?.category === c ? "selected" : ""}>${c}</option>`).join("")}</select>
+            <select name="theme" class="px-3 py-2 rounded-xl border bg-white text-[13px]"><option value="light" ${a?.theme !== "dark" ? "selected" : ""}>Light</option><option value="dark" ${a?.theme === "dark" ? "selected" : ""}>Dark</option></select>
+          </div>
+          <input name="tagline" required value="${esc(a?.tagline || "")}" placeholder="Tagline" class="w-full px-3.5 py-2 rounded-xl border text-[14px]" />
+          <textarea name="description" rows="2" placeholder="Description" class="w-full px-3.5 py-2 rounded-xl border text-[13px]">${esc(a?.description || "")}</textarea>
+          <div class="grid sm:grid-cols-2 gap-3">
+            <input name="breed" value="${esc(a?.breed || "")}" placeholder="Breed" class="px-3.5 py-2 rounded-xl border text-[13px]" />
+            <input name="origin" value="${esc(a?.origin || "")}" placeholder="Farm Wing" class="px-3.5 py-2 rounded-xl border text-[13px]" />
+          </div>
+          <textarea name="careInfo" rows="2" placeholder="Care Info" class="w-full px-3.5 py-2 rounded-xl border text-[13px]">${esc(a?.careInfo || "")}</textarea>
+
+          <!-- Multi-Photo Gallery Manager -->
+          <div class="p-4 rounded-2xl bg-[#f5f5f7] space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[12px] font-semibold">Photos (${gallery.length}) — click star to set main Hero</span>
+              <label class="px-3.5 py-1.5 rounded-full bg-white border text-[12px] font-medium cursor-pointer hover:bg-black/5">
+                + Upload Photo(s)
+                <input id="af-files" type="file" accept="image/*" multiple class="hidden" />
+              </label>
+            </div>
+            <div id="af-gal-grid" class="grid grid-cols-3 sm:grid-cols-4 gap-2"></div>
+          </div>
+
+          <button type="submit" class="w-full py-2.5 rounded-full pill-blue font-medium cursor-pointer">${a ? "Save Changes" : "Create Animal"}</button>
+        </form>`, "max-w-2xl");
+
+      function renderGalGrid() {
+        const box = document.getElementById("af-gal-grid");
+        if (!box) return;
+        box.innerHTML = gallery.map((src, i) => `
+          <div class="relative aspect-[4/3] rounded-xl overflow-hidden border-2 ${src === hero ? "border-[#0071e3]" : "border-black/10"} bg-white">
+            <img src="${esc(src)}" class="w-full h-full object-cover" />
+            <button type="button" data-set-hero="${i}" title="Set as main hero" class="absolute top-1 left-1 w-6 h-6 rounded-full ${src === hero ? "bg-[#0071e3] text-white" : "bg-black/60 text-white/80 hover:bg-black"} flex items-center justify-center text-[11px] cursor-pointer">★</button>
+            <button type="button" data-rm-photo="${i}" title="Remove" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 hover:bg-red-600 text-white flex items-center justify-center text-[12px] cursor-pointer">×</button>
+          </div>`).join("");
+        box.querySelectorAll("[data-set-hero]").forEach((b) => b.onclick = () => {
+          hero = gallery[Number(b.dataset.setHero)];
+          renderGalGrid();
+        });
+        box.querySelectorAll("[data-rm-photo]").forEach((b) => b.onclick = () => {
+          if (gallery.length <= 1) return toast("Keep at least 1 photo for this animal.", true);
+          const idx = Number(b.dataset.rmPhoto);
+          const removed = gallery.splice(idx, 1)[0];
+          if (removed === hero) hero = gallery[0];
+          renderGalGrid();
+        });
+      }
+      renderGalGrid();
+
+      document.getElementById("af-files").onchange = async (e) => {
+        const files = Array.from(e.target.files || []);
+        if (!files.length) return;
+        toast(`Compressing & uploading ${files.length} photo(s)...`);
+        for (const f of files) {
+          try {
+            const url = await uploadImageToSupabase(f);
+            gallery.push(url);
+            if (!hero) hero = url;
+          } catch (err) {
+            toast(err.message, true);
+          }
+        }
+        renderGalGrid();
+        toast("Photos added!");
+      };
+
+      document.getElementById("af").onsubmit = async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const aid = a ? a.id : slugify(fd.get("name"));
+        const theme = fd.get("theme");
+        const row = {
+          id: aid, name: fd.get("name").trim(), title: (fd.get("title") || fd.get("name") + ".").trim(),
+          category: fd.get("category"), theme, bg_color: theme === "dark" ? "#0f1115" : "#f5f5f7",
+          tagline: fd.get("tagline").trim(), description: fd.get("description").trim(),
+          breed: fd.get("breed").trim(), origin: fd.get("origin").trim(), care_info: fd.get("careInfo").trim(),
+          hero_image: hero || gallery[0], gallery, in_stock: true
+        };
+        const { error } = await sb.from("animals").upsert(row);
+        if (error) return toast(error.message, true);
+        closeModal(); await loadPublicData(); toast("Saved animal!"); render();
+      };
+    }
+
+    function openProdModal(id) {
+      const p = id ? getProduct(id) : null;
+      let img = p ? p.image : "images/produce.jpg";
+      openModal(`
+        <div class="px-6 py-4 border-b flex justify-between items-center"><h3 class="text-[17px] font-semibold">${p ? "Edit Product" : "Add Product"}</h3><button onclick="closeModal()" class="cursor-pointer">✕</button></div>
+        <form id="pf" class="p-6 space-y-3 overflow-y-auto">
+          <input name="name" required value="${esc(p?.name || "")}" placeholder="Product Name" class="w-full px-3.5 py-2 rounded-xl border text-[14px]" />
+          <div class="grid sm:grid-cols-2 gap-3">
+            <select name="animalId" class="px-3 py-2 rounded-xl border bg-white text-[13px]">${state.animals.map((a) => `<option value="${esc(a.id)}" ${p?.animalId === a.id ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select>
+            <select name="category" class="px-3 py-2 rounded-xl border bg-white text-[13px]">${["Live Animal", "Eggs", "Milk & Dairy", "Meat"].map((c) => `<option ${p?.category === c ? "selected" : ""}>${c}</option>`).join("")}</select>
+          </div>
+          <div class="grid sm:grid-cols-3 gap-3">
+            <input name="price" type="number" required value="${esc(p?.price ?? "")}" placeholder="Price KES" class="px-3.5 py-2 rounded-xl border text-[14px]" />
+            <input name="unit" required value="${esc(p?.unit || "per kg")}" placeholder="Unit" class="px-3.5 py-2 rounded-xl border text-[14px]" />
+            <select name="stock" class="px-3 py-2 rounded-xl border bg-white text-[13px]">${["In Stock", "Low Stock", "Out of Stock"].map((s) => `<option ${p?.stock === s ? "selected" : ""}>${s}</option>`).join("")}</select>
+          </div>
+          <textarea name="description" rows="2" placeholder="Description" class="w-full px-3.5 py-2 rounded-xl border text-[13px]">${esc(p?.description || "")}</textarea>
+          <div class="flex items-center gap-3 p-3 rounded-2xl bg-[#f5f5f7]">
+            <img id="pf-prev" src="${esc(img)}" class="w-20 h-16 rounded-xl object-cover bg-white" />
+            <label class="px-4 py-2 rounded-full bg-white border text-[12px] font-medium cursor-pointer">Upload Photo<input id="pf-file" type="file" accept="image/*" class="hidden" /></label>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-full pill-blue font-medium cursor-pointer">${p ? "Save Changes" : "Add Product"}</button>
+        </form>`);
+      document.getElementById("pf-file").onchange = async (e) => {
+        if (!e.target.files[0]) return;
+        try { img = await uploadImageToSupabase(e.target.files[0]); document.getElementById("pf-prev").src = img; toast("Compressed & uploaded!"); }
+        catch (err) { toast(err.message, true); }
+      };
+      document.getElementById("pf").onsubmit = async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const row = {
+          id: p ? p.id : "p-" + Math.random().toString(36).slice(2, 8),
+          animal_id: fd.get("animalId"), name: fd.get("name").trim(),
+          category: fd.get("category"), price: Number(fd.get("price")),
+          unit: fd.get("unit").trim(), stock: fd.get("stock"),
+          description: fd.get("description").trim(), image: img
+        };
+        const { error } = await sb.from("products").upsert(row);
+        if (error) return toast(error.message, true);
+        closeModal(); await loadPublicData(); toast("Saved product!"); render();
+      };
+    }
+
+    // =========================================================================
+    // Render & Event Binding
+    // =========================================================================
+    function render() {
+      renderChrome();
+      const main = document.getElementById("app-main");
+      if (view.name === "home") main.innerHTML = renderHome();
+      else if (view.name === "animal") main.innerHTML = renderAnimalPage(view.animalId);
+      else if (view.name === "products") main.innerHTML = renderProducts();
+      else main.innerHTML = renderAdminPanel();
+
+      document.getElementById("rib-shop")?.addEventListener("click", () => { view.filter = "All"; nav("products"); });
+      document.getElementById("spot-prod")?.addEventListener("click", () => { view.filter = "All"; nav("products"); });
+      document.getElementById("bk-home")?.addEventListener("click", () => nav("home"));
+      document.getElementById("go-prices")?.addEventListener("click", () => document.getElementById("sec-prices")?.scrollIntoView({ behavior: "smooth" }));
+      document.getElementById("share-animal-btn")?.addEventListener("click", (e) => copyShareLink(e.currentTarget.dataset.shareId));
+      document.querySelectorAll("[data-ha]").forEach((b) => b.onclick = () => nav("animal", b.dataset.ha));
+      document.querySelectorAll("[data-shop-animal]").forEach((b) => b.onclick = () => {
+        nav("animal", b.dataset.shopAnimal);
+        setTimeout(() => {
+          document.getElementById("sec-prices")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 80);
+      });
+      document.querySelectorAll("[data-ea]").forEach((b) => { if (view.name !== "admin") b.onclick = () => openEnquiryModal(b.dataset.ea); });
+      document.querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => { view.filter = b.dataset.cat; render(); });
+      document.querySelectorAll("[data-add]").forEach((b) => b.onclick = () => addToCart(b.dataset.add));
+
+      // Animal gallery + lightbox
+      if (view.name === "animal") {
+        const a = getAnimal(view.animalId) || state.animals[0];
+        const gal = a && a.gallery && a.gallery.length ? a.gallery : [a?.heroImage].filter(Boolean);
+        let activeIdx = 0;
+        document.querySelectorAll("[data-gt]").forEach((b) => {
+          b.onclick = () => {
+            activeIdx = Number(b.dataset.gi || 0);
+            document.getElementById("main-pic").src = b.dataset.gt;
+            document.querySelectorAll("[data-gt]").forEach((x) => x.classList.remove("border-[#0071e3]"));
+            b.classList.add("border-[#0071e3]");
+          };
+        });
+        document.getElementById("main-pic-wrap")?.addEventListener("click", () => openLightbox(gal, activeIdx));
+      }
+
+      const ps = document.getElementById("p-search");
+      if (ps) ps.oninput = (e) => {
+        const pos = e.target.selectionStart;
+        view.search = e.target.value;
+        render();
+        const el = document.getElementById("p-search");
+        if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+      };
+
+      // Admin bindings
+      document.getElementById("login-cancel")?.addEventListener("click", () => nav("home"));
+      document.getElementById("sb-login-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const { data, error } = await sb.auth.signInWithPassword({ email: fd.get("email"), password: fd.get("password") });
+        if (error) return toast(error.message, true);
+        sessionUser = data.user;
+        await loadAdminData();
+        toast("Signed in!");
+        render();
+      });
+      document.getElementById("adm-home")?.addEventListener("click", () => nav("home"));
+      document.getElementById("adm-logout")?.addEventListener("click", async () => {
+        await sb.auth.signOut(); sessionUser = null; toast("Signed out"); nav("home");
+      });
+      document.querySelectorAll("[data-at]").forEach((b) => b.onclick = () => { view.adminTab = b.dataset.at; render(); });
+      document.getElementById("qa-animal")?.addEventListener("click", () => openAnimalModal(null));
+      document.getElementById("qa-prod")?.addEventListener("click", () => openProdModal(null));
+      document.getElementById("add-animal")?.addEventListener("click", () => openAnimalModal(null));
+      document.getElementById("add-prod")?.addEventListener("click", () => openProdModal(null));
+
+      if (view.name === "admin") {
+        document.querySelectorAll("[data-ea]").forEach((b) => b.onclick = () => openAnimalModal(b.dataset.ea));
+        document.querySelectorAll("[data-da]").forEach((b) => b.onclick = async () => {
+          const { error } = await sb.from("animals").delete().eq("id", b.dataset.da);
+          if (error) return toast(error.message, true);
+          await loadPublicData(); toast("Deleted animal"); render();
+        });
+        document.querySelectorAll("[data-ep]").forEach((b) => b.onclick = () => openProdModal(b.dataset.ep));
+        document.querySelectorAll("[data-dp]").forEach((b) => b.onclick = async () => {
+          const { error } = await sb.from("products").delete().eq("id", b.dataset.dp);
+          if (error) return toast(error.message, true);
+          await loadPublicData(); toast("Deleted product"); render();
+        });
+        // Inline price & stock quick edits
+        document.querySelectorAll("[data-qprice]").forEach((inp) => inp.onchange = async () => {
+          const { error } = await sb.from("products").update({ price: Number(inp.value) || 0 }).eq("id", inp.dataset.qprice);
+          if (error) return toast(error.message, true);
+          await loadPublicData(); toast("Price updated!");
+        });
+        document.querySelectorAll("[data-qstock]").forEach((sel) => sel.onchange = async () => {
+          const { error } = await sb.from("products").update({ stock: sel.value }).eq("id", sel.dataset.qstock);
+          if (error) return toast(error.message, true);
+          await loadPublicData(); toast("Stock updated!");
+        });
+        // Orders filter/search
+        document.querySelectorAll("[data-of]").forEach((b) => b.onclick = () => { view.orderFilter = b.dataset.of; render(); });
+        const os = document.getElementById("adm-o-search");
+        if (os) os.oninput = (e) => {
+          const pos = e.target.selectionStart; view.orderSearch = e.target.value; render();
+          const el = document.getElementById("adm-o-search"); if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+        };
+        document.querySelectorAll("[data-os]").forEach((s) => s.onchange = async () => {
+          await sb.from("orders").update({ status: s.value }).eq("id", s.dataset.os);
+          await loadAdminData(); toast("Order updated"); render();
+        });
+        // Enquiries filter/search
+        document.querySelectorAll("[data-ef]").forEach((b) => b.onclick = () => { view.enqFilter = b.dataset.ef; render(); });
+        const es = document.getElementById("adm-e-search");
+        if (es) es.oninput = (e) => {
+          const pos = e.target.selectionStart; view.enqSearch = e.target.value; render();
+          const el = document.getElementById("adm-e-search"); if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+        };
+        document.querySelectorAll("[data-es]").forEach((s) => s.onchange = async () => {
+          await sb.from("enquiries").update({ status: s.value }).eq("id", s.dataset.es);
+          await loadAdminData(); toast("Enquiry updated"); render();
+        });
+        document.querySelectorAll("[data-er]").forEach((b) => b.onclick = () => {
+          const eObj = state.enquiries.find((x) => x.id === b.dataset.er);
+          openModal(`<div class="px-6 py-4 border-b flex justify-between"><h3 class="font-semibold">Admin Note</h3><button onclick="closeModal()" class="cursor-pointer">✕</button></div>
+            <form id="rf" class="p-6 space-y-3"><textarea name="note" rows="4" class="w-full px-3 py-2 rounded-xl border">${esc(eObj.adminReply || "")}</textarea><button class="w-full py-2.5 rounded-full pill-blue font-medium cursor-pointer">Save Note</button></form>`);
+          document.getElementById("rf").onsubmit = async (ev) => {
+            ev.preventDefault();
+            await sb.from("enquiries").update({ admin_reply: new FormData(ev.target).get("note"), status: "In Progress" }).eq("id", eObj.id);
+            closeModal(); await loadAdminData(); toast("Saved note"); render();
+          };
+        });
+        if (document.getElementById("set-form")) {
+          let pendingLogo = state.settings.brandLogo || "";
+          let pendingProduce = state.settings.produceImage === undefined ? "images/produce.jpg" : state.settings.produceImage;
+          let pendingFooterLinks = getFooterLinks().map((l) => ({ label: l.label || "", url: l.url || "" }));
+
+          function renderFooterLinksEditor() {
+            const box = document.getElementById("footer-links-editor");
+            if (!box) return;
+            if (!pendingFooterLinks.length) {
+              box.innerHTML = `<div class="text-[12px] text-[#6e6e73] py-2">No social links added yet. Click <b>+ Add Contact / Social Link</b> to add Instagram, TikTok, Facebook, YouTube, or another contact link.</div>`;
+              return;
+            }
+            box.innerHTML = pendingFooterLinks.map((item, i) => `
+              <div class="grid sm:grid-cols-[1fr_1.6fr_auto] gap-2 items-center bg-white p-2.5 rounded-xl border border-black/10">
+                <input data-fl-label="${i}" value="${esc(item.label)}" placeholder="Words shown (e.g. Instagram)" class="px-3 py-1.5 rounded-lg border text-[13px]" />
+                <input data-fl-url="${i}" value="${esc(item.url)}" placeholder="Link URL (e.g. https://instagram.com/yourfarm)" class="px-3 py-1.5 rounded-lg border text-[13px]" />
+                <button type="button" data-fl-del="${i}" class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 text-[12px] font-medium hover:bg-red-100 cursor-pointer">Remove</button>
+              </div>`).join("");
+            box.querySelectorAll("[data-fl-label]").forEach((inp) => inp.oninput = () => { pendingFooterLinks[Number(inp.dataset.flLabel)].label = inp.value; });
+            box.querySelectorAll("[data-fl-url]").forEach((inp) => inp.oninput = () => { pendingFooterLinks[Number(inp.dataset.flUrl)].url = inp.value; });
+            box.querySelectorAll("[data-fl-del]").forEach((btn) => btn.onclick = () => {
+              pendingFooterLinks.splice(Number(btn.dataset.flDel), 1);
+              renderFooterLinksEditor();
+            });
+          }
+          renderFooterLinksEditor();
+          document.getElementById("btn-add-footer-link")?.addEventListener("click", () => {
+            pendingFooterLinks.push({ label: "", url: "" });
+            renderFooterLinksEditor();
+          });
+
+          document.getElementById("set-logo-file")?.addEventListener("change", async (e) => {
+            if (!e.target.files[0]) return;
+            try {
+              toast("Uploading logo...");
+              pendingLogo = await uploadImageToSupabase(e.target.files[0]);
+              const img = document.getElementById("set-logo-prev");
+              img.src = pendingLogo;
+              img.classList.remove("hidden");
+              document.getElementById("set-logo-fallback")?.classList.add("hidden");
+              toast("Logo uploaded — click Save to apply!");
+            } catch (err) { toast(err.message, true); }
+          });
+
+          document.getElementById("set-logo-clear")?.addEventListener("click", () => {
+            pendingLogo = "";
+            document.getElementById("set-logo-prev")?.classList.add("hidden");
+            document.getElementById("set-logo-fallback")?.classList.remove("hidden");
+            toast("Logo reset — click Save to apply");
+          });
+
+          document.getElementById("set-produce-file")?.addEventListener("change", async (e) => {
+            if (!e.target.files[0]) return;
+            try {
+              toast("Uploading spotlight picture...");
+              pendingProduce = await uploadImageToSupabase(e.target.files[0]);
+              const prev = document.getElementById("set-produce-prev");
+              prev.src = pendingProduce;
+              prev.classList.remove("hidden");
+              document.getElementById("set-produce-fallback")?.classList.add("hidden");
+              toast("Spotlight picture uploaded — click Save to apply!");
+            } catch (err) { toast(err.message, true); }
+          });
+
+          document.getElementById("set-produce-clear")?.addEventListener("click", () => {
+            pendingProduce = "";
+            const prev = document.getElementById("set-produce-prev");
+            if (prev) { prev.src = ""; prev.classList.add("hidden"); }
+            document.getElementById("set-produce-fallback")?.classList.remove("hidden");
+            const fileInp = document.getElementById("set-produce-file");
+            if (fileInp) fileInp.value = "";
+            toast("Spotlight picture deleted — click Save to apply!");
+          });
+
+          document.getElementById("set-form").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const obj = Object.fromEntries(new FormData(e.target).entries());
+            obj.brandLogo = pendingLogo;
+            obj.produceImage = pendingProduce;
+            obj.footerLinks = JSON.stringify(pendingFooterLinks.filter((l) => l.label.trim() && l.url.trim()).map((l) => ({ label: l.label.trim(), url: l.url.trim() })));
+            const entries = Object.entries(obj).map(([key, value]) => ({ key, value: String(value ?? "") }));
+            const { error } = await sb.from("settings").upsert(entries);
+            if (error) return toast(error.message, true);
+            await loadPublicData();
+            toast("All site words & pictures saved!");
+            render();
+          });
+        }
+      }
+
+      icons();
+      initRevealObserver();
+    }
+
+    // =========================================================================
+    // Cart, Delivery Zone Checkout & WhatsApp / M-Pesa Confirmation
+    // =========================================================================
+    function addToCart(pid) {
+      const ex = cart.find((i) => i.productId === pid);
+      if (ex) ex.qty += 1; else cart.push({ productId: pid, qty: 1 });
+      renderChrome();
+      toast("Added to bag");
+    }
+
+    function renderCart() {
+      const list = document.getElementById("cart-list");
+      const foot = document.getElementById("cart-foot");
+      if (!cart.length) {
+        list.innerHTML = `<div class="py-16 text-center text-[#6e6e73]">Your bag is empty.</div>`;
+        foot.innerHTML = "";
+        return;
+      }
+      let subtotal = 0;
+      list.innerHTML = cart.map((i) => {
+        const p = getProduct(i.productId);
+        if (!p) return "";
+        subtotal += p.price * i.qty;
+        return `
+          <div class="flex gap-3 pb-3 border-b border-black/[0.06]">
+            <img src="${esc(p.image)}" class="w-16 h-16 rounded-xl object-cover" />
+            <div class="flex-1">
+              <div class="font-semibold text-[14px]">${esc(p.name)}</div>
+              <div class="text-[12px] text-[#6e6e73]">${fmtKES(p.price)} × ${i.qty}</div>
+              <div class="mt-2 flex items-center gap-2">
+                <button data-dec="${esc(p.id)}" class="w-7 h-7 rounded-full border cursor-pointer">−</button>
+                <span class="text-[13px] font-medium">${i.qty}</span>
+                <button data-inc="${esc(p.id)}" class="w-7 h-7 rounded-full border cursor-pointer">+</button>
+              </div>
+            </div>
+          </div>`;
+      }).join("");
+      foot.innerHTML = `<div class="flex justify-between font-semibold text-[16px]"><span>Subtotal</span><span>${fmtKES(subtotal)}</span></div>
+        <div class="text-[11px] text-[#6e6e73]">Delivery zone & M-Pesa options are selected on the next step.</div>
+        <button id="go-checkout" class="w-full py-3 rounded-full pill-blue text-[14px] font-medium cursor-pointer">Proceed to Checkout</button>`;
+      list.querySelectorAll("[data-inc]").forEach((b) => b.onclick = () => { cart.find((x) => x.productId === b.dataset.inc).qty++; renderCart(); renderChrome(); });
+      list.querySelectorAll("[data-dec]").forEach((b) => b.onclick = () => {
+        const idx = cart.findIndex((x) => x.productId === b.dataset.dec);
+        if (--cart[idx].qty <= 0) cart.splice(idx, 1);
+        renderCart(); renderChrome();
+      });
+      document.getElementById("go-checkout").onclick = () => { document.getElementById("cart-overlay").classList.add("hidden"); openCheckoutModal(subtotal); };
+    }
+
+    function openCheckoutModal(subtotal) {
+      const s = state.settings;
+      openModal(`
+        <div class="px-6 py-4 border-b border-black/10 flex justify-between items-center"><h3 class="text-[18px] font-semibold">Complete Order</h3><button onclick="closeModal()" class="cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button></div>
+        <form id="co-form" class="p-6 space-y-3 overflow-y-auto">
+          <div class="grid sm:grid-cols-2 gap-3">
+            <input name="customerName" required placeholder="Full Name *" class="w-full px-3.5 py-2.5 rounded-xl border text-[14px]" />
+            <input name="phone" required placeholder="Phone / M-Pesa *" class="w-full px-3.5 py-2.5 rounded-xl border text-[14px]" />
+          </div>
+          <input name="email" type="email" placeholder="Email (optional)" class="w-full px-3.5 py-2.5 rounded-xl border text-[14px]" />
+          <div>
+            <label class="block text-[11px] font-semibold text-[#6e6e73] mb-1">Delivery Area *</label>
+            <select id="co-zone" name="zone" class="w-full px-3.5 py-2.5 rounded-xl border text-[14px] bg-white">
+              ${DELIVERY_ZONES.map((z) => `<option value="${esc(z.id)}" data-fee="${z.fee}">${esc(z.label)} — ${z.fee ? fmtKES(z.fee) : "Free / TBD"}</option>`).join("")}
+            </select>
+          </div>
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-[11px] font-semibold text-[#6e6e73]">Pin Your Delivery Location on Map (or type below)</label>
+              <button type="button" id="co-use-gps" class="text-[11px] font-semibold text-[#0071e3] hover:underline inline-flex items-center gap-1 cursor-pointer"><i data-lucide="crosshair" class="w-3 h-3"></i> Use My GPS</button>
+            </div>
+            <div id="co-mini-map" class="w-full h-44 rounded-2xl overflow-hidden border border-black/15 bg-[#f5f5f7] z-0"></div>
+            <div id="co-pin-label" class="text-[11px] text-[#6e6e73]">Tap anywhere on the map or drag the pin to set your exact drop-off spot.</div>
+            <input id="co-location-input" name="location" required placeholder="Estate / Road / House No. (auto-filled when you pin) *" class="w-full px-3.5 py-2.5 rounded-xl border text-[14px]" />
+            <input id="co-maps-url" name="mapsUrl" type="hidden" value="" />
+          </div>
+          ${s.mpesaNumber ? `
+            <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-[13px] space-y-1">
+              <div class="font-semibold text-emerald-800">M-Pesa ${esc(s.mpesaType || "Till")}: ${esc(s.mpesaNumber)}</div>
+              <div class="text-emerald-700 text-[12px]">Name: ${esc(s.mpesaName || s.brandName || "Tatu Ridge Farm")} • Pay on order or on delivery.</div>
+            </div>` : ""}
+          <input name="mpesaCode" placeholder="M-Pesa confirmation code (optional)" class="w-full px-3.5 py-2.5 rounded-xl border text-[14px]" />
+          <textarea name="notes" rows="2" placeholder="Delivery notes (preferred time, cut instructions)..." class="w-full px-3.5 py-2.5 rounded-xl border text-[14px]"></textarea>
+          <div class="p-3 rounded-2xl bg-[#f5f5f7] text-[13px] space-y-1">
+            <div class="flex justify-between"><span class="text-[#6e6e73]">Subtotal</span><span>${fmtKES(subtotal)}</span></div>
+            <div class="flex justify-between"><span class="text-[#6e6e73]">Delivery</span><span id="co-del-fee">${fmtKES(0)}</span></div>
+            <div class="flex justify-between font-semibold text-[15px] pt-1 border-t border-black/10"><span>Total</span><span id="co-grand-total">${fmtKES(subtotal)}</span></div>
+          </div>
+          <button type="submit" class="w-full py-3 rounded-full pill-blue font-medium cursor-pointer">Place Order</button>
+        </form>`);
+
+      const zoneSel = document.getElementById("co-zone");
+      const getFee = () => Number(zoneSel.options[zoneSel.selectedIndex]?.dataset?.fee || 0);
+      const zoneCoords = {
+        "pickup": [-1.15081, 36.90106],
+        "tatu": [-1.15081, 36.90106],
+        "ruiru-juja": [-1.1462, 36.9605],
+        "kiambu": [-1.1714, 36.8356],
+        "nairobi": [-1.2864, 36.8172],
+        "other": [-1.15081, 36.90106]
+      };
+      let coMap = null, coMarker = null;
+      const setPin = (lat, lng, note = "") => {
+        const latS = lat.toFixed(5), lngS = lng.toFixed(5);
+        const mapsLink = `https://maps.google.com/?q=${latS},${lngS}`;
+        document.getElementById("co-maps-url").value = mapsLink;
+        document.getElementById("co-pin-label").textContent = `Pinned: ${latS}, ${lngS} ${note ? "• " + note : ""}`;
+        const locInp = document.getElementById("co-location-input");
+        if (!locInp.value.trim() || locInp.value.startsWith("Pinned map location")) {
+          locInp.value = `Pinned map location (${latS}, ${lngS})`;
+        }
+        if (coMarker) coMarker.setLatLng([lat, lng]);
+        else if (coMap && window.L) {
+          coMarker = L.marker([lat, lng], { draggable: true }).addTo(coMap);
+          coMarker.on("dragend", (ev) => {
+            const p = ev.target.getLatLng();
+            setPin(p.lat, p.lng, "Dragged pin");
+          });
+        }
+      };
+      setTimeout(() => {
+        const mapEl = document.getElementById("co-mini-map");
+        if (mapEl && window.L) {
+          coMap = L.map(mapEl, { zoomControl: true }).setView([-1.15081, 36.90106], 12);
+          L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+            maxZoom: 19,
+            attribution: "Tiles &copy; Esri"
+          }).addTo(coMap);
+          coMap.on("click", (ev) => setPin(ev.latlng.lat, ev.latlng.lng));
+          setTimeout(() => coMap.invalidateSize(), 180);
+        }
+      }, 60);
+
+      document.getElementById("co-use-gps")?.addEventListener("click", () => {
+        if (!navigator.geolocation) return toast("GPS is not supported on this device.", true);
+        toast("Getting your location...");
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const { latitude, longitude } = pos.coords;
+            if (coMap) coMap.setView([latitude, longitude], 15);
+            setPin(latitude, longitude, "GPS");
+            toast("Location pinned!");
+          },
+          () => toast("Could not access GPS — tap the map instead.", true),
+          { enableHighAccuracy: true, timeout: 8000 }
+        );
+      });
+
+      zoneSel.onchange = () => {
+        const f = getFee();
+        document.getElementById("co-del-fee").textContent = fmtKES(f);
+        document.getElementById("co-grand-total").textContent = fmtKES(subtotal + f);
+        const coords = zoneCoords[zoneSel.value];
+        if (coMap && coords) coMap.setView(coords, zoneSel.value === "nairobi" ? 11 : 13);
+      };
+
+      document.getElementById("co-form").onsubmit = async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const zone = DELIVERY_ZONES.find((z) => z.id === fd.get("zone")) || DELIVERY_ZONES[0];
+        const fee = zone.fee;
+        const grandTotal = subtotal + fee;
+        const orderId = "ORD-" + Math.random().toString(36).slice(2, 7).toUpperCase();
+        const items = cart.map((c) => { const p = getProduct(c.productId); return { productId: c.productId, name: p?.name || "", price: p?.price || 0, qty: c.qty }; });
+        const mpesaCode = (fd.get("mpesaCode") || "").trim();
+        const fullLoc = `${zone.label} — ${fd.get("location").trim()}`;
+        const mapsUrl = (fd.get("mapsUrl") || "").trim();
+        const combinedNotes = [mapsUrl ? `Map Pin: ${mapsUrl}` : "", mapsUrl ? `Map Pin: ${mapsUrl}` : "",
+          mpesaCode ? `M-Pesa Code: ${mpesaCode}` : "", fee ? `Delivery Fee: ${fmtKES(fee)}` : "", (fd.get("notes") || "").trim()].filter(Boolean).join(" | ");
+
+        if (sb) {
+          const { error } = await sb.from("orders").insert({
+            id: orderId, customer_name: fd.get("customerName").trim(), phone: fd.get("phone").trim(),
+            email: (fd.get("email") || "").trim(), location: fullLoc, notes: combinedNotes,
+            items, total: grandTotal, status: "Pending"
+          });
+          if (error) return toast(error.message, true);
+        }
+
+        const waMsg = [
+          `Hello ${state.settings.brandName || "Tatu Ridge"}! New Order *${orderId}*`,
+          `Name: ${fd.get("customerName").trim()}`,
+          `Phone: ${fd.get("phone").trim()}`,
+          `Area: ${fullLoc}`,
+          `Items:\n${items.map((i) => `- ${i.qty}x ${i.name} (${fmtKES(i.price * i.qty)})`).join("\n")}`,
+          fee ? `Delivery: ${fmtKES(fee)}` : "",
+          `*Total: ${fmtKES(grandTotal)}*`,
+          mpesaCode ? `M-Pesa Code: ${mpesaCode}` : ""
+        ].filter(Boolean).join("\n");
+
+        cart = []; renderChrome();
+        openModal(`
+          <div class="p-8 text-center space-y-4">
+            <div class="w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto"><i data-lucide="check-circle-2" class="w-8 h-8"></i></div>
+            <div>
+              <h3 class="text-[22px] font-semibold">Order Received!</h3>
+              <p class="text-[14px] text-[#6e6e73] mt-1">Order <b>${esc(orderId)}</b> • Total <b>${fmtKES(grandTotal)}</b></p>
+            </div>
+            ${s.mpesaNumber ? `<div class="p-4 rounded-2xl bg-[#f5f5f7] text-[13px] text-left"><b>M-Pesa ${esc(s.mpesaType || "Till")}:</b> ${esc(s.mpesaNumber)}<br/><b>Name:</b> ${esc(s.mpesaName || s.brandName || "")}</div>` : ""}
+            <a href="${esc(waLink(waMsg))}" target="_blank" rel="noopener" class="w-full py-3 rounded-full pill-wa text-[14px] font-medium inline-flex items-center justify-center gap-2">
+              <i data-lucide="message-circle" class="w-4 h-4"></i> Send Order via WhatsApp
+            </a>
+            <button onclick="closeModal()" class="w-full py-2.5 rounded-full bg-[#f5f5f7] text-[13px] font-medium cursor-pointer">Done</button>
+          </div>`, "max-w-md");
+      };
+    }
+
+    function openEnquiryModal(animalId = "") {
+      openModal(`
+        <div class="px-6 py-4 border-b border-black/10 flex justify-between items-center"><h3 class="text-[18px] font-semibold">Send Enquiry</h3><button onclick="closeModal()" class="cursor-pointer"><i data-lucide="x" class="w-4 h-4"></i></button></div>
+        <form id="eq-form" class="p-6 space-y-3">
+          <input name="name" required placeholder="Your Name *" class="w-full px-3.5 py-2.5 rounded-xl border text-[14px]" />
+          <input name="phone" required placeholder="Phone *" class="w-full px-3.5 py-2.5 rounded-xl border text-[14px]" />
+          <input name="email" type="email" placeholder="Email (optional)" class="w-full px-3.5 py-2.5 rounded-xl border text-[14px]" />
+          <select name="animalId" class="w-full px-3.5 py-2.5 rounded-xl border text-[14px] bg-white">
+            <option value="">General Enquiry</option>
+            ${state.animals.map((a) => `<option value="${esc(a.id)}" ${a.id === animalId ? "selected" : ""}>${esc(a.name)}</option>`).join("")}
+          </select>
+          <input name="subject" required placeholder="Subject *" class="w-full px-3.5 py-2.5 rounded-xl border text-[14px]" />
+          <textarea name="message" required rows="3" placeholder="Message *" class="w-full px-3.5 py-2.5 rounded-xl border text-[14px]"></textarea>
+          <button type="submit" class="w-full py-3 rounded-full pill-blue font-medium cursor-pointer">Send Enquiry</button>
+          <a href="${esc(waLink(`Hello ${state.settings.brandName || "Tatu Ridge"}, I have an enquiry${animalId ? " about " + (getAnimal(animalId)?.name || animalId) : ""}.`))}" target="_blank" rel="noopener" class="w-full py-2.5 rounded-full pill-wa text-[13px] font-medium inline-flex items-center justify-center gap-1.5">
+            <i data-lucide="message-circle" class="w-4 h-4"></i> Or Chat on WhatsApp
+          </a>
+        </form>`);
+      document.getElementById("eq-form").onsubmit = async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        if (sb) {
+          const { error } = await sb.from("enquiries").insert({
+            id: "ENQ-" + Math.random().toString(36).slice(2, 7).toUpperCase(),
+            name: fd.get("name"), phone: fd.get("phone"), email: fd.get("email") || "",
+            animal_id: fd.get("animalId") || "", subject: fd.get("subject"), message: fd.get("message"),
+            status: "New", admin_reply: ""
+          });
+          if (error) return toast(error.message, true);
+        }
+        closeModal();
+        toast("Enquiry sent! We'll reply soon.");
+      };
+    }
+
+    // Global header & keyboard shortcuts
+    document.getElementById("brand-btn").onclick = () => nav("home");
+    document.getElementById("btn-enquire").onclick = () => openEnquiryModal();
+    document.getElementById("btn-cart").onclick = () => { document.getElementById("cart-overlay").classList.remove("hidden"); renderCart(); };
+    document.getElementById("btn-close-cart").onclick = () => document.getElementById("cart-overlay").classList.add("hidden");
+    document.getElementById("cart-overlay").onclick = (e) => { if (e.target.id === "cart-overlay") e.target.classList.add("hidden"); };
+    document.getElementById("btn-mobile").onclick = () => document.getElementById("mobile-menu").classList.toggle("hidden");
+
+    // Private Admin access (#admin, Ctrl+Shift+A / Cmd+Shift+A, or 3 clicks on footer copyright)
+    window.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "a") {
+        e.preventDefault(); nav("admin");
+      }
+      if (!document.getElementById("lightbox-root").classList.contains("hidden")) {
+        if (e.key === "Escape") closeLightbox();
+        if (e.key === "ArrowLeft") document.getElementById("lb-prev").click();
+        if (e.key === "ArrowRight") document.getElementById("lb-next").click();
+      }
+    });
+    let _sc = 0, _st = null;
+    document.addEventListener("click", (e) => {
+      if (e.target && e.target.id === "footer-secret-trigger") {
+        _sc++; clearTimeout(_st);
+        if (_sc >= 3) { _sc = 0; nav("admin"); } else _st = setTimeout(() => _sc = 0, 1200);
+      }
+    });
+    window.addEventListener("hashchange", () => {
+      if (applyHashRoute()) render();
+      else { view.name = "home"; render(); }
+    });
+
+
+    // =========================================================================
+    // Global Search Bar Logic
+    // =========================================================================
+    function openGlobalSearch() {
+      document.getElementById("search-overlay").classList.remove("hidden");
+      const inp = document.getElementById("global-search-input");
+      inp.value = "";
+      renderGlobalSearchResults("");
+      setTimeout(() => inp.focus(), 40);
+      icons();
+    }
+    function closeGlobalSearch() {
+      document.getElementById("search-overlay").classList.add("hidden");
+    }
+    function renderGlobalSearchResults(rawQ) {
+      const box = document.getElementById("global-search-results");
+      const q = (rawQ || "").trim().toLowerCase();
+      const matchedAnimals = state.animals.filter((a) =>
+        !q || [a.name, a.title, a.category, a.tagline, a.breed, a.description].join(" ").toLowerCase().includes(q)
+      );
+      const matchedProducts = state.products.filter((p) =>
+        !q || [p.name, p.category, p.description, getAnimal(p.animalId)?.name || ""].join(" ").toLowerCase().includes(q)
+      );
+      if (!matchedAnimals.length && !matchedProducts.length) {
+        box.innerHTML = `<div class="py-10 text-center text-[#6e6e73] text-[13px]">No animals or products match "${esc(rawQ)}".</div>`;
+        return;
+      }
+      let html = "";
+      if (matchedAnimals.length) {
+        html += `<div class="px-3 pt-2 pb-1 text-[11px] uppercase tracking-wider font-semibold text-[#6e6e73]">Animals</div>`;
+        html += matchedAnimals.slice(0, 6).map((a) => `
+          <button data-gs-animal="${esc(a.id)}" class="w-full flex items-center gap-3 p-2.5 rounded-2xl hover:bg-[#f5f5f7] text-left cursor-pointer">
+            <img src="${esc(a.heroImage)}" class="w-11 h-11 rounded-xl object-cover bg-[#f5f5f7] shrink-0" />
+            <div class="min-w-0 flex-1">
+              <div class="font-semibold text-[14px] truncate">${esc(a.name)}</div>
+              <div class="text-[12px] text-[#6e6e73] truncate">${esc(a.tagline)}</div>
+            </div>
+            <span class="text-[11px] text-[#0071e3] font-medium shrink-0">View ›</span>
+          </button>`).join("");
+      }
+      if (matchedProducts.length) {
+        html += `<div class="px-3 pt-3 pb-1 text-[11px] uppercase tracking-wider font-semibold text-[#6e6e73]">Products</div>`;
+        html += matchedProducts.slice(0, 8).map((p) => `
+          <div class="w-full flex items-center gap-3 p-2.5 rounded-2xl hover:bg-[#f5f5f7]">
+            <img src="${esc(p.image || getAnimal(p.animalId)?.heroImage || "images/produce.jpg")}" class="w-11 h-11 rounded-xl object-cover bg-[#f5f5f7] shrink-0" />
+            <div class="min-w-0 flex-1">
+              <div class="font-semibold text-[14px] truncate">${esc(p.name)}</div>
+              <div class="text-[12px] text-[#6e6e73]">${fmtKES(p.price)} • ${esc(p.unit)} • ${esc(p.stock)}</div>
+            </div>
+            <button data-gs-add="${esc(p.id)}" ${p.stock === "Out of Stock" ? "disabled" : ""} class="px-3 py-1.5 rounded-full ${p.stock === "Out of Stock" ? "bg-gray-200 text-gray-500" : "pill-blue cursor-pointer"} text-[12px] font-medium shrink-0">${p.stock === "Out of Stock" ? "Out" : "Add"}</button>
+          </div>`).join("");
+      }
+      box.innerHTML = html;
+      box.querySelectorAll("[data-gs-animal]").forEach((b) => b.onclick = () => { closeGlobalSearch(); nav("animal", b.dataset.gsAnimal); });
+      box.querySelectorAll("[data-gs-add]").forEach((b) => b.onclick = () => { addToCart(b.dataset.gsAdd); });
+    }
+    document.getElementById("btn-global-search").onclick = openGlobalSearch;
+    document.getElementById("btn-close-search").onclick = closeGlobalSearch;
+    document.getElementById("search-overlay").onclick = (e) => { if (e.target.id === "search-overlay") closeGlobalSearch(); };
+    document.getElementById("global-search-input").oninput = (e) => renderGlobalSearchResults(e.target.value);
+    // Escape closes search overlay
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeGlobalSearch();
+      }
+    });
+
+    async function boot() {
+      await loadPublicData();
+      if (sb) {
+        const { data } = await sb.auth.getSession();
+        sessionUser = data.session?.user || null;
+        if (sessionUser) await loadAdminData();
+      }
+      applyHashRoute();
+      render();
+    }
+    boot();
+  </script>
+</body>
+</html>
